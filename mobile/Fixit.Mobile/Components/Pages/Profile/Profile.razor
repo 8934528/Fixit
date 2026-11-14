@@ -1,0 +1,149 @@
+@page "/profile"
+@inject MobileApiClient Api
+@inject MobileToastService Toast
+@inject NavigationManager Nav
+
+<h1 class="h5 fw-bold mb-3">My Resident Profile</h1>
+
+<div class="card mb-3">
+    <div class="card-header">Personal Details</div>
+    <div class="card-body">
+        <div class="mb-2">
+            <label class="form-label small text-muted mb-0">Email Address</label>
+            <input type="email" class="form-control form-control-sm bg-light" value="@Api.CurrentUser?.Email" disabled />
+        </div>
+        <div class="mb-2">
+            <label class="form-label small fw-semibold mb-0">Full Name</label>
+            <input type="text" class="form-control form-control-sm" @bind="_fullName" />
+        </div>
+        <div class="mb-2">
+            <label class="form-label small fw-semibold mb-0">Phone Number</label>
+            <input type="tel" class="form-control form-control-sm" @bind="_phone" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold mb-0">Residential Ward / Suburb</label>
+            <input type="text" class="form-control form-control-sm" @bind="_area" />
+        </div>
+        <button type="button" class="btn btn-sm btn-orange w-100" @onclick="SaveProfileAsync">
+            Save Profile
+        </button>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header">Notification Preferences</div>
+    <div class="card-body">
+        <div class="form-check mb-2">
+            <input id="mobInApp" type="checkbox" class="form-check-input" @bind="_prefs.EnableInAppNotifications" />
+            <label for="mobInApp" class="form-check-label small">In-app notifications</label>
+        </div>
+        <div class="form-check mb-2">
+            <input id="mobPush" type="checkbox" class="form-check-input" @bind="_prefs.EnablePushNotifications" />
+            <label for="mobPush" class="form-check-label small">Push notifications</label>
+        </div>
+        <div class="form-check mb-3">
+            <input id="mobStatus" type="checkbox" class="form-check-input" @bind="_prefs.NotifyOnStatusChange" />
+            <label for="mobStatus" class="form-check-label small">Status change alerts</label>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-charcoal w-100" @onclick="SavePrefsAsync">
+            Update Preferences
+        </button>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header">Change Password</div>
+    <div class="card-body">
+        <div class="mb-2">
+            <label class="form-label small fw-semibold mb-0">Current Password</label>
+            <input type="password" class="form-control form-control-sm" @bind="_currentPassword" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold mb-0">New Password</label>
+            <input type="password" class="form-control form-control-sm" @bind="_newPassword" />
+        </div>
+        <button type="button" class="btn btn-sm btn-charcoal w-100" @onclick="ChangePasswordAsync">
+            Update Password
+        </button>
+    </div>
+</div>
+
+<button type="button" class="btn btn-outline-charcoal w-100 mb-3" @onclick="HandleLogout">
+    <i class="bi bi-box-arrow-right me-1"></i>Sign Out
+</button>
+
+@code {
+    private string _fullName = string.Empty;
+    private string _phone = string.Empty;
+    private string _area = string.Empty;
+    private string _currentPassword = string.Empty;
+    private string _newPassword = string.Empty;
+    private NotificationPreferenceDto _prefs = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Api.CurrentUser is not null)
+        {
+            _fullName = Api.CurrentUser.FullName;
+            _phone = Api.CurrentUser.PhoneNumber ?? string.Empty;
+            _area = Api.CurrentUser.ResidentialArea ?? string.Empty;
+        }
+
+        try
+        {
+            _prefs = await Api.GetPreferencesAsync();
+        }
+        catch
+        {
+            // Keep default prefs
+        }
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        try
+        {
+            await Api.UpdateProfileAsync(_fullName, _phone, _area);
+            Toast.ShowSuccess("Profile Updated", "Your personal information was saved.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Error", ex.Message);
+        }
+    }
+
+    private async Task SavePrefsAsync()
+    {
+        try
+        {
+            _prefs = await Api.UpdatePreferencesAsync(_prefs);
+            Toast.ShowSuccess("Saved", "Notification preferences updated.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Error", ex.Message);
+        }
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        try
+        {
+            await Api.ChangePasswordAsync(_currentPassword, _newPassword);
+            _currentPassword = string.Empty;
+            _newPassword = string.Empty;
+            Toast.ShowSuccess("Password Changed", "Your password has been updated.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Error", ex.Message);
+        }
+    }
+
+    private async Task HandleLogout()
+    {
+        await Api.LogoutAsync();
+        Nav.NavigateTo("/login");
+    }
+}
+

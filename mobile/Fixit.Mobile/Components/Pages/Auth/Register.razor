@@ -1,0 +1,71 @@
+@page "/register"
+@inject MobileApiClient Api
+@inject MobileToastService Toast
+@inject NavigationManager Nav
+
+<div class="card p-3 mt-2">
+    <h1 class="h5 fw-bold mb-1">Resident Registration</h1>
+    <p class="text-muted small mb-3">Create an account to report issues in your ward.</p>
+
+    <div class="mb-2">
+        <label class="form-label small fw-semibold">Full Name</label>
+        <input type="text" class="form-control" @bind="_fullName" placeholder="e.g., Sipho Ndlovu" />
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label small fw-semibold">Email Address</label>
+        <input type="email" class="form-control" @bind="_email" placeholder="name@example.co.za" />
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label small fw-semibold">Phone Number</label>
+        <input type="tel" class="form-control" @bind="_phone" placeholder="+27 72 000 0000" />
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label small fw-semibold">Ward / Suburb</label>
+        <input type="text" class="form-control" @bind="_area" placeholder="e.g., Ward 12 - Rosebank" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label small fw-semibold">Password (min 8 chars, upper, lower, digit)</label>
+        <input type="password" class="form-control" @bind="_password" />
+    </div>
+
+    <button type="button" class="btn btn-orange w-100 mb-3" disabled="@_submitting" @onclick="HandleRegister">
+        @(_submitting ? "Creating Account..." : "Register")
+    </button>
+
+    <div class="text-center small">
+        Already registered? <a href="/login" class="fw-semibold">Sign in</a>
+    </div>
+</div>
+
+@code {
+    private string _fullName = string.Empty;
+    private string _email = string.Empty;
+    private string _phone = string.Empty;
+    private string _area = string.Empty;
+    private string _password = string.Empty;
+    private bool _submitting;
+
+    private async Task HandleRegister()
+    {
+        _submitting = true;
+        try
+        {
+            await Api.RegisterAsync(_fullName, _email, _password, _phone, _area);
+            Toast.ShowSuccess("Registered", "Your resident account is ready.");
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Registration Failed", ex.Message);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}
+

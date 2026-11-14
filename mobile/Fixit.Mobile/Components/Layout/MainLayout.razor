@@ -1,0 +1,113 @@
+@inherits LayoutComponentBase
+@inject MobileApiClient Api
+@inject MobileToastService ToastService
+@inject NavigationManager Nav
+@implements IDisposable
+
+<div class="mobile-shell">
+    <header class="mobile-topbar">
+        <div class="d-flex align-items-center gap-2">
+            <span class="d-inline-flex align-items-center justify-content-center rounded"
+                  style="width: 30px; height: 30px; background-color: #E88B32; color: #252B2B;">
+                <i class="bi bi-wrench-adjustable-circle-fill"></i>
+            </span>
+            <span class="fw-bold">FIXIT</span>
+        </div>
+
+        @if (Api.IsAuthenticated)
+        {
+            <div class="d-flex align-items-center gap-2">
+                <a href="/notifications" class="btn btn-sm text-light" title="Notifications" aria-label="Notifications">
+                    <i class="bi bi-bell"></i>
+                </a>
+                <a href="/profile" class="btn btn-sm text-light" title="Profile" aria-label="Profile">
+                    <i class="bi bi-person-circle"></i>
+                </a>
+            </div>
+        }
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_toastMessage))
+    {
+        <div class="px-3 pt-2 position-sticky" style="top: 56px; z-index: 1080;">
+            <div class="card p-2 shadow-sm"
+                 style="border-left: 4px solid @(_toastIsError ? "#252B2B" : "#E88B32") !important;">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="small">
+                        <i class="bi @(_toastIsError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill") me-1"
+                           style="color: #E88B32;"></i>
+                        <strong>@_toastTitle:</strong> @_toastMessage
+                    </div>
+                    <button type="button" class="btn-close btn-sm" @onclick="ClearToast"></button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <main class="container-fluid py-3 px-3 flex-grow-1">
+        @Body
+    </main>
+
+    @if (Api.IsAuthenticated)
+    {
+        <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+            <NavLink class="mobile-tab-link" href="/" Match="NavLinkMatch.All">
+                <i class="bi bi-house-door"></i>
+                <span>Home</span>
+            </NavLink>
+            <NavLink class="mobile-tab-link" href="/submit-report">
+                <i class="bi bi-plus-circle-fill"></i>
+                <span>Report</span>
+            </NavLink>
+            <NavLink class="mobile-tab-link" href="/my-reports">
+                <i class="bi bi-card-checklist"></i>
+                <span>My Reports</span>
+            </NavLink>
+            <NavLink class="mobile-tab-link" href="/notifications">
+                <i class="bi bi-bell"></i>
+                <span>Alerts</span>
+            </NavLink>
+            <NavLink class="mobile-tab-link" href="/profile">
+                <i class="bi bi-person"></i>
+                <span>Profile</span>
+            </NavLink>
+        </nav>
+    }
+</div>
+
+@code {
+    private string? _toastTitle;
+    private string? _toastMessage;
+    private bool _toastIsError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ToastService.OnToast += HandleToast;
+        Api.OnAuthStateChanged += HandleAuthState;
+        await Api.InitializeAsync();
+    }
+
+    private void HandleToast(string title, string message, bool isError)
+    {
+        _toastTitle = title;
+        _toastMessage = message;
+        _toastIsError = isError;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleAuthState()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void ClearToast()
+    {
+        _toastMessage = null;
+    }
+
+    public void Dispose()
+    {
+        ToastService.OnToast -= HandleToast;
+        Api.OnAuthStateChanged -= HandleAuthState;
+    }
+}

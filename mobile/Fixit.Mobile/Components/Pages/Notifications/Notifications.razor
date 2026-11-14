@@ -1,0 +1,105 @@
+@page "/notifications"
+@inject MobileApiClient Api
+@inject MobileToastService Toast
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h1 class="h5 fw-bold mb-0">Notifications</h1>
+    @if (_items.Any(i => !i.IsRead))
+    {
+        <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="MarkAllRead">
+            <i class="bi bi-check2-all me-1"></i>Read All
+        </button>
+    }
+</div>
+
+@if (_loading)
+{
+    <div class="card p-4 text-center small text-muted">
+        <span class="spinner-border spinner-border-sm me-2"></span>Loading notifications...
+    </div>
+}
+else if (_items.Count == 0)
+{
+    <div class="card p-4 text-center">
+        <i class="bi bi-bell-slash fs-2 mb-2" style="color: #E88B32;"></i>
+        <div class="fw-semibold">No Notifications</div>
+        <div class="small text-muted">Updates on your submitted reports will appear here.</div>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column gap-2">
+        @foreach (var n in _items)
+        {
+            <div class="card" style="border-left: @(n.IsRead ? "1px solid #DDDCD6" : "4px solid #E88B32") !important;">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold small">@n.Title</span>
+                        <span class="small text-muted">@n.CreatedAtUtc.ToLocalTime().ToString("dd MMM HH:mm")</span>
+                    </div>
+                    <div class="small mb-2">@n.Message</div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        @if (n.ReportId.HasValue)
+                        {
+                            <a href="/reports/@n.ReportId" class="small fw-semibold text-decoration-none">
+                                View @(n.ReportReferenceNumber ?? "Report") <i class="bi bi-arrow-right"></i>
+                            </a>
+                        }
+                        else
+                        {
+                            <span></span>
+                        }
+
+                        @if (!n.IsRead)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => MarkRead(n.Id)">
+                                Mark Read
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<NotificationDto> _items = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _items = await Api.GetNotificationsAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Error", ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task MarkRead(Guid id)
+    {
+        await Api.MarkNotificationReadAsync(id);
+        await LoadAsync();
+    }
+
+    private async Task MarkAllRead()
+    {
+        await Api.MarkAllNotificationsReadAsync();
+        Toast.ShowSuccess("Updated", "All notifications marked as read.");
+        await LoadAsync();
+    }
+}
+

@@ -1,0 +1,465 @@
+import type {
+  AccountStatus,
+  ApiResponse,
+  AuditLogItem,
+  AuthResponse,
+  Category,
+  DashboardStatistics,
+  MaintenanceTeam,
+  MapReportMarker,
+  NotificationDeliveryStatus,
+  NotificationItem,
+  NotificationPreference,
+  PagedResult,
+  PhotoType,
+  ReportComment,
+  ReportDetail,
+  ReportPhoto,
+  ReportPriority,
+  ReportStatus,
+  ReportSummary,
+  UserProfile,
+} from '../types/models';
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:5080/api';
+
+const STORAGE_KEYS = {
+  ACCESS_TOKEN: 'fixit_access_token',
+  REFRESH_TOKEN: 'fixit_refresh_token',
+  USER: 'fixit_user',
+};
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+}
+
+export function getStoredRefreshToken(): string | null {
+  return localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+}
+
+export function saveAuthSession(auth: AuthResponse): void {
+  localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, auth.accessToken);
+  localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, auth.refreshToken);
+  localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(auth.user));
+}
+
+export function clearAuthSession(): void {
+  localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
+  localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+  localStorage.removeItem(STORAGE_KEYS.USER);
+}
+
+export function getStoredUser(): UserProfile | null {
+  const raw = localStorage.getItem(STORAGE_KEYS.USER);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as UserProfile;
+  } catch {
+    return null;
+  }
+}
+
+async function request<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  retryOn401 = true
+): Promise<T> {
+  const token = getStoredToken();
+  const headers = new Headers(options.headers || {});
+
+  if (!(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  if (response.status === 401 && retryOn401) {
+    const refreshToken = getStoredRefreshToken();
+    if (refreshToken) {
+      const refreshed = await tryRefreshSession(refreshToken);
+      if (refreshed) {
+        return request<T>(endpoint, options, false);
+      }
+    }
+    clearAuthSession();
+    window.dispatchEvent(new CustomEvent('fixit:unauthorized'));
+  }
+
+  const json = (await response.json().catch(() => null)) as ApiResponse<T> | null;
+  if (!response.ok || !json || !json.success) {
+    const errMsg =
+      json?.errors?.join(' ') ||
+      json?.message ||
+      `Request failed with status ${response.status}.`;
+    throw new Error(errMsg);
+  }
+
+  return json.data;
+}
+
+async function tryRefreshSession(refreshToken: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+    if (!res.ok) return false;
+    const json = (await res.json()) as ApiResponse<AuthResponse>;
+    if (json.success && json.data) {
+      saveAuthSession(json.data);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    request<AuthResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }, false),
+
+  register: (payload: {
+    fullName: string;
+    email: string;
+    password: string;
+    phoneNumber?: string;
+    residentialArea?: string;
+  }) =>
+    request<AuthResponse>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }, false),
+
+  logout: () =>
+    request<null>('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken: getStoredRefreshToken() }),
+    }, false),
+
+  forgotPassword: (email: string) =>
+    request<{ resetCodeDemoHint?: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }, false),
+
+  resetPassword: (email: string, resetToken: string, newPassword: string) =>
+    request<null>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, resetToken, newPassword }),
+    }, false),
+
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<null>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+};
+
+export const reportsApi = {
+  getStatistics: () => request<DashboardStatistics>('/reports/statistics'),
+
+  getReports: (params: Record<string, string | number | boolean | undefined>) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') qs.append(k, String(v));
+    });
+    return request<PagedResult<ReportSummary>>(`/reports?${qs.toString()}`);
+  },
+
+  getMapMarkers: (params: Record<string, string | number | undefined>) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') qs.append(k, String(v));
+    });
+    return request<MapReportMarker[]>(`/reports/map?${qs.toString()}`);
+  },
+
+  getById: (id: string) => request<ReportDetail>(`/reports/${id}`),
+
+  createMultipart: (formData: FormData) =>
+    request<ReportDetail>('/reports/multipart', {
+      method: 'POST',
+      body: formData,
+    }),
+
+  assignReport: (
+    id: string,
+    payload: {
+      teamId: string;
+      workerId?: string;
+      priority?: ReportPriority;
+      instructions?: string;
+    }
+  ) =>
+    request<ReportDetail>(`/reports/${id}/assign`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  acknowledgeAssignment: (id: string) =>
+    request<ReportDetail>(`/reports/${id}/acknowledge`, { method: 'POST' }),
+
+  updateStatus: (
+    id: string,
+    payload: {
+      status: ReportStatus;
+      notes: string;
+      priority?: ReportPriority;
+      isPublic: boolean;
+      rejectionReason?: string;
+      duplicateOfReportId?: string;
+      resolutionNotes?: string;
+      obstacleNotes?: string;
+    }
+  ) =>
+    request<ReportDetail>(`/reports/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  addComment: (id: string, content: string, isInternal: boolean) =>
+    request<ReportComment>(`/reports/${id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content, isInternal }),
+    }),
+
+  uploadPhotos: (id: string, photoType: PhotoType, caption: string, files: File[]) => {
+    const fd = new FormData();
+    fd.append('photoType', photoType);
+    if (caption) fd.append('caption', caption);
+    files.forEach((f) => fd.append('files', f));
+    return request<ReportPhoto[]>(`/reports/${id}/photos`, {
+      method: 'POST',
+      body: fd,
+    });
+  },
+
+  fetchPhotoBlobUrl: async (downloadUrl: string): Promise<string> => {
+    const token = getStoredToken();
+    const baseRoot = API_BASE_URL.replace(/\/api$/, '');
+    const res = await fetch(`${baseRoot}${downloadUrl}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Unable to load photograph.');
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  },
+
+  exportCsv: async (params: Record<string, string | undefined>): Promise<void> => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v) qs.append(k, v);
+    });
+    const token = getStoredToken();
+    const res = await fetch(`${API_BASE_URL}/reports/export?${qs.toString()}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error('Failed to export report data.');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `fixit-reports-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+};
+
+export const usersApi = {
+  getMe: () => request<UserProfile>('/users/me'),
+
+  updateMe: (payload: { fullName: string; phoneNumber?: string; residentialArea?: string }) =>
+    request<UserProfile>('/users/me', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  getUsers: (params: {
+    search?: string;
+    role?: string;
+    status?: AccountStatus | '';
+    pageNumber?: number;
+    pageSize?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') qs.append(k, String(v));
+    });
+    return request<PagedResult<UserProfile>>(`/users?${qs.toString()}`);
+  },
+
+  createStaff: (payload: {
+    fullName: string;
+    email: string;
+    password: string;
+    phoneNumber?: string;
+    department?: string;
+    role: string;
+  }) =>
+    request<UserProfile>('/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateUser: (
+    id: string,
+    payload: {
+      fullName: string;
+      phoneNumber?: string;
+      residentialArea?: string;
+      department?: string;
+      status: AccountStatus;
+      role: string;
+    }
+  ) =>
+    request<UserProfile>(`/users/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  setStatus: (id: string, status: AccountStatus) =>
+    request<UserProfile>(`/users/${id}/status?status=${status}`, {
+      method: 'PATCH',
+    }),
+};
+
+export const categoriesApi = {
+  getAll: (includeInactive = true) =>
+    request<Category[]>(`/categories?includeInactive=${includeInactive}`),
+
+  create: (payload: {
+    name: string;
+    code: string;
+    description: string;
+    defaultPriority: ReportPriority;
+    targetResolutionHours: number;
+    isActive: boolean;
+  }) =>
+    request<Category>('/categories', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  update: (
+    id: string,
+    payload: {
+      name: string;
+      code: string;
+      description: string;
+      defaultPriority: ReportPriority;
+      targetResolutionHours: number;
+      isActive: boolean;
+    }
+  ) =>
+    request<Category>(`/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const teamsApi = {
+  getAll: (includeInactive = true) =>
+    request<MaintenanceTeam[]>(`/teams?includeInactive=${includeInactive}`),
+
+  create: (payload: {
+    name: string;
+    code: string;
+    department: string;
+    description: string;
+    coverageArea?: string;
+    supervisorId?: string;
+    isActive: boolean;
+  }) =>
+    request<MaintenanceTeam>('/teams', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  update: (
+    id: string,
+    payload: {
+      name: string;
+      code: string;
+      department: string;
+      description: string;
+      coverageArea?: string;
+      supervisorId?: string;
+      isActive: boolean;
+    }
+  ) =>
+    request<MaintenanceTeam>(`/teams/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  addMember: (teamId: string, workerId: string, roleInTeam: string) =>
+    request<MaintenanceTeam>(`/teams/${teamId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ workerId, roleInTeam }),
+    }),
+
+  removeMember: (teamId: string, workerId: string) =>
+    request<MaintenanceTeam>(`/teams/${teamId}/members/${workerId}`, {
+      method: 'DELETE',
+    }),
+};
+
+export const notificationsApi = {
+  getMy: (unreadOnly = false) =>
+    request<NotificationItem[]>(`/notifications?unreadOnly=${unreadOnly}`),
+
+  getAdminList: (status?: NotificationDeliveryStatus | '', pageNumber = 1, pageSize = 20) => {
+    const qs = new URLSearchParams({
+      pageNumber: String(pageNumber),
+      pageSize: String(pageSize),
+    });
+    if (status) qs.append('status', status);
+    return request<PagedResult<NotificationItem>>(`/notifications/admin?${qs.toString()}`);
+  },
+
+  markRead: (id: string) =>
+    request<null>(`/notifications/${id}/read`, { method: 'PATCH' }),
+
+  markAllRead: () =>
+    request<null>('/notifications/read-all', { method: 'PATCH' }),
+
+  retry: (id: string) =>
+    request<NotificationItem>(`/notifications/${id}/retry`, { method: 'POST' }),
+
+  getPreferences: () => request<NotificationPreference>('/notifications/preferences'),
+
+  updatePreferences: (payload: NotificationPreference) =>
+    request<NotificationPreference>('/notifications/preferences', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const auditApi = {
+  getLogs: (params: {
+    search?: string;
+    action?: string;
+    entityName?: string;
+    pageNumber?: number;
+    pageSize?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') qs.append(k, String(v));
+    });
+    return request<PagedResult<AuditLogItem>>(`/audit-logs?${qs.toString()}`);
+  },
+};
+

@@ -1,0 +1,371 @@
+@page "/submit-report"
+@inject MobileApiClient Api
+@inject DeviceCapabilitiesService DeviceService
+@inject OfflineDraftService DraftService
+@inject MobileToastService Toast
+@inject NavigationManager Nav
+
+<div class="d-flex align-items-center justify-content-between mb-2">
+    <h1 class="h5 fw-bold mb-0">Submit a Community Report</h1>
+    <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="SaveOfflineDraft">
+        <i class="bi bi-save me-1"></i>Save Draft
+    </button>
+</div>
+
+@if (_savedDrafts.Count > 0)
+{
+    <div class="card mb-3 p-2">
+        <div class="small fw-semibold mb-1">
+            <i class="bi bi-journal-bookmark me-1" style="color: #E88B32;"></i>
+            Saved Offline Drafts (@_savedDrafts.Count)
+        </div>
+        @foreach (var d in _savedDrafts)
+        {
+            <div class="d-flex align-items-center justify-content-between border-top pt-1 mt-1 small">
+                <span class="text-truncate">@d.Title (@d.SavedAtUtc.ToLocalTime().ToString("g"))</span>
+                <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => LoadDraft(d)">Load</button>
+                    <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => RemoveDraft(d.DraftId)">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@if (_validationErrors.Count > 0)
+{
+    <div class="card mb-3 p-2" style="border-left: 4px solid #252B2B !important;">
+        <div class="small fw-bold mb-1">
+            <i class="bi bi-exclamation-octagon me-1" style="color: #E88B32;"></i>
+            Please correct the following:
+        </div>
+        <ul class="small mb-0 ps-3">
+            @foreach (var err in _validationErrors)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">1. Report Title *</label>
+            <input type="text" class="form-control" maxlength="160" @bind="_title"
+                   placeholder="e.g., Large pothole on Oxford Road" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">2. Report Category *</label>
+            <select class="form-select" @bind="_categoryId">
+                @foreach (var cat in _categories)
+                {
+                    <option value="@cat.Id">@cat.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">3. Problem Description *</label>
+            <textarea class="form-control" rows="3" maxlength="3000" @bind="_description"
+                      placeholder="Describe the issue, severity, and any immediate hazards..."></textarea>
+        </div>
+
+        <!-- Photographs Section -->
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">
+                4. Photographs (@_photos.Count / 5 max, JPG/PNG/WEBP, 5MB limit)
+            </label>
+            <div class="d-flex gap-2 mb-2">
+                <button type="button" class="btn btn-sm btn-outline-charcoal flex-grow-1" @onclick="HandleCameraCapture">
+                    <i class="bi bi-camera me-1"></i>Camera
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-charcoal flex-grow-1" @onclick="HandleGalleryPick">
+                    <i class="bi bi-images me-1"></i>Gallery
+                </button>
+            </div>
+            <InputFile OnChange="HandleBrowserFileSelect" multiple accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm mb-2" />
+
+            @if (_photos.Count > 0)
+            {
+                <div class="row g-2">
+                    @foreach (var p in _photos)
+                    {
+                        <div class="col-4">
+                            <div class="card p-1 position-relative">
+                                <img src="@p.DataUrl" alt="@p.FileName" class="w-100 rounded" style="height: 68px; object-fit: cover;" />
+                                <button type="button"
+                                        class="btn btn-sm btn-charcoal position-absolute top-0 end-0 m-1 py-0 px-1"
+                                        @onclick="() => RemovePhoto(p)"
+                                        title="Remove photo">
+                                    <i class="bi bi-x"></i>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- GPS & Location Section -->
+        <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small fw-semibold mb-0">5. GPS Coordinates *</label>
+                <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="CaptureGpsAsync" disabled="@_capturingGps">
+                    <i class="bi bi-crosshair me-1"></i>@(_capturingGps ? "Locating..." : "Capture GPS")
+                </button>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_gpsMessage))
+            {
+                <div class="small text-muted mb-2">@_gpsMessage</div>
+            }
+            <div class="row g-2">
+                <div class="col-6">
+                    <label class="form-label small text-muted mb-0">Latitude</label>
+                    <input type="number" step="any" class="form-control form-control-sm" @bind="_latitude" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small text-muted mb-0">Longitude</label>
+                    <input type="number" step="any" class="form-control form-control-sm" @bind="_longitude" />
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">6. Street Address / Landmark Description *</label>
+            <input type="text" class="form-control" @bind="_addressDescription"
+                   placeholder="e.g., Outside 142 Oxford Road, near traffic light" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">7. Additional Location / Ward Info</label>
+            <input type="text" class="form-control" @bind="_areaOrWard"
+                   placeholder="e.g., Ward 12 - Rosebank" />
+        </div>
+
+        <button type="button" class="btn btn-orange w-100 py-2" disabled="@_submitting" @onclick="HandleSubmit">
+            @if (_submitting)
+            {
+                <span class="spinner-border spinner-border-sm me-2"></span>
+                <span>Submitting to Municipality...</span>
+            }
+            else
+            {
+                <i class="bi bi-send-check me-1"></i>
+                <span>Submit Report</span>
+            }
+        </button>
+    </div>
+</div>
+
+@code {
+    private List<CategoryDto> _categories = [];
+    private List<OfflineReportDraft> _savedDrafts = [];
+    private List<SelectedPhotoFile> _photos = [];
+    private List<string> _validationErrors = [];
+
+    private string? _activeDraftId;
+    private string _title = string.Empty;
+    private Guid _categoryId;
+    private string _description = string.Empty;
+    private decimal _latitude = -26.146710m;
+    private decimal _longitude = 28.043630m;
+    private string _addressDescription = string.Empty;
+    private string _areaOrWard = string.Empty;
+    private string _clientSubmissionKey = Guid.NewGuid().ToString("N");
+    private string? _gpsMessage;
+    private bool _capturingGps;
+    private bool _submitting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _savedDrafts = DraftService.GetDrafts();
+        _areaOrWard = Api.CurrentUser?.ResidentialArea ?? "Ward 12 - Rosebank";
+
+        try
+        {
+            _categories = await Api.GetCategoriesAsync();
+            if (_categories.Count > 0)
+            {
+                _categoryId = _categories[0].Id;
+            }
+        }
+        catch
+        {
+            // Fallback category placeholder if offline while preparing draft
+            _categories =
+            [
+                new CategoryDto { Id = Guid.NewGuid(), Name = "Roads and potholes", Code = "ROADS" }
+            ];
+            _categoryId = _categories[0].Id;
+        }
+    }
+
+    private async Task CaptureGpsAsync()
+    {
+        _capturingGps = true;
+        var (success, lat, lng, msg) = await DeviceService.CaptureCurrentLocationAsync();
+        _latitude = lat;
+        _longitude = lng;
+        _gpsMessage = msg;
+        _capturingGps = false;
+
+        if (success)
+        {
+            Toast.ShowSuccess("GPS Locked", $"Coordinates: {_latitude}, {_longitude}");
+        }
+    }
+
+    private async Task HandleCameraCapture()
+    {
+        if (_photos.Count >= 5)
+        {
+            Toast.ShowError("Limit Reached", "Maximum 5 photographs allowed.");
+            return;
+        }
+
+        var captured = await DeviceService.CaptureCameraPhotoAsync();
+        if (captured is not null)
+        {
+            _photos.Add(captured);
+        }
+    }
+
+    private async Task HandleGalleryPick()
+    {
+        if (_photos.Count >= 5)
+        {
+            Toast.ShowError("Limit Reached", "Maximum 5 photographs allowed.");
+            return;
+        }
+
+        var picked = await DeviceService.PickGalleryPhotoAsync();
+        if (picked is not null)
+        {
+            _photos.Add(picked);
+        }
+    }
+
+    private async Task HandleBrowserFileSelect(InputFileChangeEventArgs e)
+    {
+        foreach (var file in e.GetMultipleFiles(5))
+        {
+            if (_photos.Count >= 5) break;
+            if (file.Size > 5 * 1024 * 1024)
+            {
+                Toast.ShowError("File Too Large", $"{file.Name} exceeds 5 MB.");
+                continue;
+            }
+
+            await using var stream = file.OpenReadStream(5 * 1024 * 1024);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+
+            _photos.Add(new SelectedPhotoFile
+            {
+                FileName = file.Name,
+                ContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType,
+                Bytes = ms.ToArray()
+            });
+        }
+    }
+
+    private void RemovePhoto(SelectedPhotoFile p)
+    {
+        _photos.Remove(p);
+    }
+
+    private void SaveOfflineDraft()
+    {
+        var draft = new OfflineReportDraft
+        {
+            DraftId = _activeDraftId ?? Guid.NewGuid().ToString("N"),
+            Title = string.IsNullOrWhiteSpace(_title) ? "Untitled Draft" : _title.Trim(),
+            CategoryId = _categoryId,
+            Description = _description,
+            Latitude = _latitude,
+            Longitude = _longitude,
+            AddressDescription = _addressDescription,
+            AreaOrWard = _areaOrWard,
+            SavedAtUtc = DateTime.UtcNow
+        };
+
+        DraftService.SaveDraft(draft);
+        _savedDrafts = DraftService.GetDrafts();
+        Toast.ShowSuccess("Draft Saved", "Report saved locally on device for later submission.");
+    }
+
+    private void LoadDraft(OfflineReportDraft d)
+    {
+        _activeDraftId = d.DraftId;
+        _title = d.Title;
+        if (d.CategoryId != Guid.Empty) _categoryId = d.CategoryId;
+        _description = d.Description;
+        _latitude = d.Latitude;
+        _longitude = d.Longitude;
+        _addressDescription = d.AddressDescription;
+        _areaOrWard = d.AreaOrWard ?? string.Empty;
+        Toast.ShowSuccess("Draft Loaded", "Offline draft loaded into form.");
+    }
+
+    private void RemoveDraft(string id)
+    {
+        DraftService.DeleteDraft(id);
+        _savedDrafts = DraftService.GetDrafts();
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (_submitting) return;
+
+        _validationErrors = ReportFormValidator.ValidateSubmission(
+            _title,
+            _categoryId,
+            _description,
+            _latitude,
+            _longitude,
+            _addressDescription,
+            _photos);
+
+        if (_validationErrors.Count > 0)
+        {
+            return;
+        }
+
+        _submitting = true;
+        try
+        {
+            var created = await Api.SubmitReportAsync(
+                _title.Trim(),
+                _categoryId,
+                _description.Trim(),
+                _latitude,
+                _longitude,
+                _addressDescription.Trim(),
+                _areaOrWard.Trim(),
+                _clientSubmissionKey,
+                _photos);
+
+            if (!string.IsNullOrWhiteSpace(_activeDraftId))
+            {
+                DraftService.DeleteDraft(_activeDraftId);
+            }
+
+            Toast.ShowSuccess("Submitted", $"Report {created.ReferenceNumber} confirmed by server.");
+            Nav.NavigateTo($"/reports/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            SaveOfflineDraft();
+            Toast.ShowError("Network / Server Error", $"{ex.Message} — Your report was saved as an offline draft so no data was lost.");
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}
+

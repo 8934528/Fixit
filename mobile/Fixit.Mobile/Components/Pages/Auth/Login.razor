@@ -1,0 +1,73 @@
+@page "/login"
+@inject MobileApiClient Api
+@inject MobileToastService Toast
+@inject NavigationManager Nav
+
+<div class="card p-3 mt-2">
+    <div class="text-center mb-3">
+        <h1 class="h5 fw-bold mb-1">Resident Sign In</h1>
+        <p class="text-muted small mb-0">Log in to submit and track community reports</p>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label small fw-semibold">Email Address</label>
+        <input type="email" class="form-control" @bind="_email" placeholder="resident@fixit.co.za" />
+    </div>
+
+    <div class="mb-3">
+        <div class="d-flex justify-content-between">
+            <label class="form-label small fw-semibold">Password</label>
+            <a href="/forgot-password" class="small text-decoration-none">Forgot?</a>
+        </div>
+        <input type="password" class="form-control" @bind="_password" />
+    </div>
+
+    <button type="button" class="btn btn-orange w-100 mb-3" disabled="@_submitting" @onclick="HandleLogin">
+        @if (_submitting)
+        {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            <span>Signing in...</span>
+        }
+        else
+        {
+            <i class="bi bi-box-arrow-in-right me-1"></i>
+            <span>Login</span>
+        }
+    </button>
+
+    <div class="text-center small">
+        New resident? <a href="/register" class="fw-semibold">Register an account</a>
+    </div>
+</div>
+
+@code {
+    private string _email = "resident@fixit.co.za";
+    private string _password = "Resident@Fixit2026!";
+    private bool _submitting;
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrWhiteSpace(_email) || string.IsNullOrWhiteSpace(_password))
+        {
+            Toast.ShowError("Validation", "Email and password are required.");
+            return;
+        }
+
+        _submitting = true;
+        try
+        {
+            var user = await Api.LoginAsync(_email.Trim(), _password);
+            Toast.ShowSuccess("Welcome", $"Signed in as {user.FullName}.");
+            Nav.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Sign In Failed", ex.Message);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}
+

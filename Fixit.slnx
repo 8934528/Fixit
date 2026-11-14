@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/Fixit.Domain/Fixit.Domain.csproj" />
+    <Project Path="backend/Fixit.Shared/Fixit.Shared.csproj" />
+    <Project Path="backend/Fixit.Applications/Fixit.Applications.csproj" />
+    <Project Path="backend/Fixit.Infrastructure/Fixit.Infrastructure.csproj" />
+    <Project Path="backend/Fixit.API/Fixit.API.csproj" Id="5720c26e-308f-4e5c-a9b1-fb462b6bb5f1" />
+  </Folder>
+  <Folder Name="/mobile/">
+    <Project Path="mobile/Fixit.Mobile/Fixit.Mobile.csproj" Id="0be6ae45-6b7c-45d0-8b9b-522573227371" />
+  </Folder>
+  <Folder Name="/frontend/">
+    <Project Path="frontend/fixit-web/fixit.web.esproj">
+      <Build />
+      <Deploy />
+    </Project>
+  </Folder>
+</Solution>

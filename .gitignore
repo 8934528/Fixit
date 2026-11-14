@@ -1,0 +1,78 @@
+# ============================================================================
+# .NET / C# / Visual Studio
+# ============================================================================
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+.vs/
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+[Tt]est[Rr]esults/
+[Bb]uild[Ll]og.*
+publish/
+artifacts/
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+launchSettings.local.json
+
+# ============================================================================
+# React / Node.js / Vite
+# ============================================================================
+node_modules/
+dist/
+dist-ssr/
+build/
+.vite/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+
+# ============================================================================
+# Environment & Secrets
+# ============================================================================
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem
+*.key
+*.crt
+secrets.json
+
+# ============================================================================
+# IDEs & Operating Systems
+# ============================================================================
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# ============================================================================
+# Docker, Uploads, Local Data & Backups
+# ============================================================================
+postgres-data/
+pgdata/
+uploads/
+temp-uploads/
+*.bak
+*.tmp
+*.db
+*.sqlite
+*.sqlite3
+

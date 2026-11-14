@@ -1,0 +1,197 @@
+using System.Text;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Fixit.API.Configuration;
+using Fixit.API.Middleware;
+using Fixit.Applications.Interfaces;
+using Fixit.Infrastructure.Persistence;
+using Fixit.Infrastructure.Security;
+using Fixit.Infrastructure.Services;
+using Fixit.Infrastructure.Storage;
+using Fixit.Shared.Common;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// 1. Load environment variables (.env) and validate required secrets
+EnvLoader.LoadDotEnvIfPresent(builder.Environment.ContentRootPath);
+var (connectionString, jwtKey, jwtIssuer, jwtAudience) = EnvLoader.ValidateAndReadConfig();
+
+var storagePathEnv = Environment.GetEnvironmentVariable("STORAGE_ROOT_PATH");
+var storageRootPath = string.IsNullOrWhiteSpace(storagePathEnv)
+    ? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "Uploads")
+    : Path.GetFullPath(storagePathEnv, builder.Environment.ContentRootPath);
+
+Directory.CreateDirectory(storageRootPath);
+
+// 2. Database & Infrastructure Services
+builder.Services.AddDbContext<FixitDbContext>(options =>
+    options.UseNpgsql(connectionString, npgsql =>
+        npgsql.MigrationsAssembly(typeof(FixitDbContext).Assembly.FullName)));
+
+var jwtSettings = new JwtSettings
+{
+    Key = jwtKey,
+    Issuer = jwtIssuer,
+    Audience = jwtAudience,
+    AccessTokenExpirationMinutes = 30
+};
+
+builder.Services.AddSingleton(jwtSettings);
+builder.Services.AddSingleton(new StorageSettings { RootPath = storageRootPath });
+builder.Services.AddSingleton<SecurityService>();
+builder.Services.AddSingleton<IPasswordHasher>(sp => sp.GetRequiredService<SecurityService>());
+builder.Services.AddSingleton<IJwtTokenGenerator>(sp => sp.GetRequiredService<SecurityService>());
+builder.Services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+
+builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddScoped<ITeamService, TeamService>();
+builder.Services.AddScoped<IReportService, ReportService>();
+
+// 3. Authentication & Role-Based Authorization
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+        options.SaveToken = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtIssuer,
+            ValidateAudience = true,
+            ValidAudience = jwtAudience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+    });
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("AdminOnly", policy =>
+        policy.RequireRole(RoleNames.Administrator))
+    .AddPolicy("StaffOrAdmin", policy =>
+        policy.RequireRole(RoleNames.Administrator, RoleNames.MunicipalStaff))
+    .AddPolicy("WorkerOrStaffOrAdmin", policy =>
+        policy.RequireRole(RoleNames.Administrator, RoleNames.MunicipalStaff, RoleNames.MaintenanceWorker));
+
+// 4. Rate Limiting
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddFixedWindowLimiter("auth", limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 15;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        limiterOptions.QueueLimit = 0;
+    });
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "global",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                AutoReplenishment = true,
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1)
+            }));
+});
+
+// 5. CORS Configuration
+var allowedOriginsRaw = Environment.GetEnvironmentVariable("ALLOWED_ORIGINS")
+                        ?? "http://localhost:5173,https://localhost:5173";
+var allowedOrigins = allowedOriginsRaw
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("FixitCors", policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    });
+});
+
+// 6. Controllers, Validation & OpenAPI
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(opts =>
+    {
+        opts.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    })
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .ToList();
+
+            var response = ApiResponse<object>.Fail("Validation failed for one or more fields.", errors);
+            return new BadRequestObjectResult(response);
+        };
+    });
+
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+app.UseMiddleware<GlobalExceptionMiddleware>();
+
+// Apply pending EF Core migrations and seed initial reference data when database is reachable
+using (var scope = app.Services.CreateScope())
+{
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        var db = scope.ServiceProvider.GetRequiredService<FixitDbContext>();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        await DatabaseSeeder.SeedAsync(db, hasher, logger);
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Database migration/seeding deferred until PostgreSQL connection is available.");
+    }
+}
+
+app.MapOpenApi();
+app.UseSwaggerUI(options =>
+{
+    options.SwaggerEndpoint("/openapi/v1.json", "Fixit Community Reporting API v1");
+    options.DocumentTitle = "Fixit API Documentation";
+});
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
+
+app.UseCors("FixitCors");
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/api/health", () => Results.Ok(ApiResponse<object>.Ok(new
+{
+    Service = "Fixit.API",
+    Status = "Healthy",
+    Environment = app.Environment.EnvironmentName
+}))).AllowAnonymous();
+
+app.MapControllers();
+
+app.Run();

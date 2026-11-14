@@ -1,0 +1,231 @@
+@page "/reports/{Id:guid}"
+@inject MobileApiClient Api
+@inject MobileToastService Toast
+@inject NavigationManager Nav
+
+@if (_loading || _report is null)
+{
+    <div class="card p-4 text-center small text-muted">
+        <span class="spinner-border spinner-border-sm me-2"></span>Loading report timeline...
+    </div>
+}
+else
+{
+    var statusMeta = StatusPresentationHelper.GetStatusMeta(_report.Status);
+    var stageIdx = StatusPresentationHelper.GetTimelineStageIndex(_report.Status);
+
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <a href="/my-reports" class="btn btn-sm btn-outline-charcoal">
+            <i class="bi bi-arrow-left me-1"></i>Back
+        </a>
+        <span class="fixit-badge @statusMeta.BadgeClass">
+            <i class="bi @statusMeta.IconClass"></i> @statusMeta.Label
+        </span>
+    </div>
+
+    <!-- Header Summary Card -->
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-bold">@_report.ReferenceNumber</span>
+                <span class="fixit-badge fixit-badge-neutral">@_report.Priority Priority</span>
+            </div>
+            <h1 class="h6 fw-bold mb-2">@_report.Title</h1>
+            <p class="small mb-2">@_report.Description</p>
+            <div class="small text-muted">
+                <div><i class="bi bi-tag me-1"></i>@_report.CategoryName</div>
+                <div><i class="bi bi-geo-alt me-1"></i>@_report.AddressDescription</div>
+                <div class="font-monospace">GPS: @_report.Latitude, @_report.Longitude</div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(_report.RejectionReason))
+            {
+                <div class="p-2 mt-2 border rounded bg-light small">
+                    <strong>Outcome — Rejected:</strong> @_report.RejectionReason
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(_report.DuplicateOfReferenceNumber))
+            {
+                <div class="p-2 mt-2 border rounded bg-light small">
+                    <strong>Outcome — Duplicate:</strong> Linked to primary report @_report.DuplicateOfReferenceNumber.
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(_report.ResolutionNotes))
+            {
+                <div class="p-2 mt-2 border rounded small" style="background-color: rgba(232, 139, 50, 0.12);">
+                    <strong><i class="bi bi-check2-circle me-1"></i>Resolution Summary:</strong> @_report.ResolutionNotes
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- 6-Stage Progress Stepper -->
+    @if (stageIdx >= 0)
+    {
+        <div class="card mb-3">
+            <div class="card-header">Report Progress Tracker</div>
+            <div class="card-body">
+                <div class="d-flex flex-column gap-2">
+                    @for (var i = 0; i < StatusPresentationHelper.StandardLifecycleSteps.Length; i++)
+                    {
+                        var stepName = StatusPresentationHelper.StandardLifecycleSteps[i];
+                        var done = i <= stageIdx;
+                        var current = i == stageIdx;
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="d-inline-flex align-items-center justify-content-center rounded-circle"
+                                  style="width: 24px; height: 24px; background-color: @(done ? "#E88B32" : "#EAE9E4"); color: #252B2B; font-size: 0.75rem; font-weight: 700;">
+                                @if (done)
+                                {
+                                    <i class="bi bi-check2"></i>
+                                }
+                                else
+                                {
+                                    @(i + 1)
+                                }
+                            </span>
+                            <span class="small @(current ? "fw-bold" : done ? "fw-medium" : "text-muted")">
+                                @stepName
+                            </span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Submitted & Resolution Photographs -->
+    @if (_report.Photos.Count > 0)
+    {
+        <div class="card mb-3">
+            <div class="card-header">Photographs (@_report.Photos.Count)</div>
+            <div class="card-body">
+                <div class="row g-2">
+                    @foreach (var p in _report.Photos)
+                    {
+                        <div class="col-6">
+                            <div class="card p-1">
+                                @if (_photoDataUrls.TryGetValue(p.Id, out var dataUrl) && !string.IsNullOrEmpty(dataUrl))
+                                {
+                                    <img src="@dataUrl" alt="@p.OriginalFileName" class="w-100 rounded mb-1" style="height: 110px; object-fit: cover;" />
+                                }
+                                else
+                                {
+                                    <div class="p-3 text-center small text-muted bg-light rounded mb-1">
+                                        <i class="bi bi-image"></i>
+                                    </div>
+                                }
+                                <span class="fixit-badge fixit-badge-neutral">@p.PhotoType</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Status Timeline History -->
+    <div class="card mb-3">
+        <div class="card-header">Status History & Municipal Updates</div>
+        <div class="card-body">
+            @foreach (var h in _report.StatusHistory)
+            {
+                <div class="ps-2 mb-3 border-start border-2" style="border-color: #E88B32 !important;">
+                    <div class="d-flex justify-content-between small fw-semibold">
+                        <span>@h.ToStatus</span>
+                        <span class="text-muted">@h.ChangedAtUtc.ToLocalTime().ToString("dd MMM HH:mm")</span>
+                    </div>
+                    <div class="small">@h.Notes</div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Add Additional Information or Withdraw -->
+    @if (StatusPresentationHelper.CanWithdraw(_report.Status))
+    {
+        <div class="card mb-3">
+            <div class="card-header">Provide Additional Information</div>
+            <div class="card-body">
+                <textarea class="form-control form-control-sm mb-2" rows="2" @bind="_additionalInfo"
+                          placeholder="Add extra landmark details or updates for the municipal team..."></textarea>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-orange flex-grow-1" @onclick="HandleAppendInfo">
+                        <i class="bi bi-plus-circle me-1"></i>Add Info
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="HandleWithdraw">
+                        <i class="bi bi-slash-circle me-1"></i>Withdraw
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ReportDetailDto? _report;
+    private Dictionary<Guid, string?> _photoDataUrls = new();
+    private string _additionalInfo = string.Empty;
+    private bool _loading = true;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadReportAsync();
+    }
+
+    private async Task LoadReportAsync()
+    {
+        _loading = true;
+        try
+        {
+            _report = await Api.GetReportDetailAsync(Id);
+            foreach (var p in _report.Photos)
+            {
+                var url = await Api.GetPhotoDataUrlAsync(p.DownloadUrl);
+                _photoDataUrls[p.Id] = url;
+            }
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Error", ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task HandleAppendInfo()
+    {
+        if (string.IsNullOrWhiteSpace(_additionalInfo) || _report is null) return;
+        try
+        {
+            _report = await Api.AppendAdditionalInfoAsync(_report.Id, _additionalInfo.Trim(), null);
+            _additionalInfo = string.Empty;
+            Toast.ShowSuccess("Updated", "Additional information attached to your report.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Error", ex.Message);
+        }
+    }
+
+    private async Task HandleWithdraw()
+    {
+        if (_report is null) return;
+        try
+        {
+            await Api.WithdrawReportAsync(_report.Id, "Withdrawn by resident via mobile app.");
+            Toast.ShowSuccess("Withdrawn", "Your report has been withdrawn.");
+            await LoadReportAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Cannot Withdraw", ex.Message);
+        }
+    }
+}
+
