@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { teamsApi, usersApi } from '../../services/api';
 import type { MaintenanceTeam, UserProfile } from '../../types/models';
 import { EmptyState, LoadingState, PaginationBar } from '../../components/common/CommonUi';
@@ -36,8 +36,7 @@ export const TeamsPage: React.FC = () => {
   const [selectedWorkerId, setSelectedWorkerId] = useState('');
   const [roleInTeam, setRoleInTeam] = useState('Field Technician');
 
-  const loadData = () => {
-    setLoading(true);
+  const loadData = useCallback(() => {
     teamsApi
       .getAll(isAdmin)
       .then((list) => {
@@ -62,11 +61,11 @@ export const TeamsPage: React.FC = () => {
         .then((res) => setSupervisors(res.items))
         .catch(() => {});
     }
-  };
+  }, [isAdmin, isStaffOrAdmin, isWorkerOnly, showToast, user]);
 
   useEffect(() => {
     loadData();
-  }, [isWorkerOnly, user?.id]);
+  }, [loadData]);
 
   const openCreateModal = () => {
     setEditingTeam(null);

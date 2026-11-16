@@ -44,7 +44,6 @@ export const ReportDetailPage: React.FC = () => {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true);
     reportsApi
       .getById(id)
       .then(setReport)
@@ -56,7 +55,7 @@ export const ReportDetailPage: React.FC = () => {
     if (isStaffOrAdmin) {
       teamsApi.getAll(false).then(setTeams).catch(() => {});
     }
-  }, [id]);
+  }, [id, isStaffOrAdmin, showToast]);
 
   if (loading || !report) {
     return <LoadingState message="Loading report details..." />;
@@ -71,6 +70,17 @@ export const ReportDetailPage: React.FC = () => {
       showToast('Acknowledged', 'Assignment acknowledged.', 'success');
     } catch (err) {
       showToast('Error', err instanceof Error ? err.message : 'Acknowledge failed', 'error');
+    }
+  };
+
+  const handleWithdraw = async () => {
+    try {
+      await reportsApi.withdrawReport(report.id, 'Withdrawn by resident via web portal.');
+      const updated = await reportsApi.getById(report.id);
+      setReport(updated);
+      showToast('Withdrawn', 'Your report has been withdrawn.', 'success');
+    } catch (err) {
+      showToast('Cannot Withdraw', err instanceof Error ? err.message : 'Withdraw failed', 'error');
     }
   };
 
@@ -101,9 +111,10 @@ export const ReportDetailPage: React.FC = () => {
     if (selectedFiles.length === 0) return;
     setUploadingPhotos(true);
     try {
+      const effectivePhotoType: PhotoType = canManageStatus ? photoType : 'Submission';
       const added = await reportsApi.uploadPhotos(
         report.id,
-        photoType,
+        effectivePhotoType,
         photoCaption,
         selectedFiles
       );
@@ -145,6 +156,17 @@ export const ReportDetailPage: React.FC = () => {
         </div>
 
         <div className="d-flex flex-wrap gap-2">
+          {!canManageStatus &&
+            report.residentId === user?.id &&
+            (report.status === 'Submitted' || report.status === 'UnderReview') && (
+              <button
+                type="button"
+                className="btn btn-outline-charcoal"
+                onClick={handleWithdraw}
+              >
+                <i className="bi bi-slash-circle me-1" /> Withdraw Report
+              </button>
+            )}
           {isWorker && activeAssignment && !activeAssignment.isAcknowledged && (
             <button
               type="button"

@@ -23,7 +23,7 @@
 
 ## Project Description
 
-Platform for reporting and fixing community issues. Residents use a mobile app to report broken public infrastructure. Municipal staff and workers use a web portal to review, assign, track, and fix these issues.
+Platform for reporting and resolving municipal infrastructure issues. Residents self-register on the web or mobile application to report damaged public infrastructure and track repairs. Administrators provision Municipal Staff and Maintenance Worker accounts via the web portal to verify, assign, track, and resolve community reports.
 
 ---
 
@@ -35,33 +35,35 @@ Communities often face issues like potholes, broken streetlights, water leaks, b
 
 ## Proposed Solution
 
-Fixit connects residents and municipal teams in one system:
+Fixit connects residents and municipal teams in one unified system:
 
-- **Resident Mobile App (.NET MAUI Blazor Hybrid):** Residents take photos, capture GPS locations, submit reports, save offline drafts, and track repairs.
-- **Municipal Web Portal (React + TypeScript + Vite):** Staff view dashboards, check maps, assign work teams, manage categories, and review audit logs.
-- **Backend REST API (ASP.NET Core 10 + PostgreSQL):** The server handles logins, user roles, report status rules, photo checks, and data security.
+- **Resident Mobile App (.NET MAUI Blazor Hybrid):** Residents self-register, sign in, capture photos and GPS coordinates, save offline drafts, submit reports, and track repair progress.
+- **Municipal & Resident Web Portal (React + TypeScript + Vite):** Residents can self-register and submit/track reports on the web, while Administrators, Municipal Staff, and Maintenance Workers manage dashboards, maps, Staff & Worker accounts, maintenance teams, categories, and audit logs.
+- **Backend REST API (ASP.NET Core 10 + PostgreSQL):** Handles authentication, self-registration, role-based access control, report workflow transitions, photo verification, and security audit logging.
 
 ---
 
 ## Main System Features
 
+- **Resident Self-Registration (Web & Mobile):** Residents create their own accounts at `/register` on both the web portal and mobile app without Administrator intervention, then immediately log in to submit and track reports.
+- **Staff & Worker Account Provisioning:** Administrators create and manage Municipal Staff and Maintenance Worker accounts in a dedicated **Staff & Worker Accounts** administration section.
 - **Full Report Workflow:** Reports move through clear steps (`Submitted`, `UnderReview`, `Verified`, `Assigned`, `InProgress`, `AwaitingInformation`, `Resolved`, `Rejected`, `Duplicate`, `Reopened`, and `Withdrawn`).
 - **Live Dashboard:** Shows counts and charts for new, active, resolved, rejected, and overdue reports.
 - **Interactive Map:** Displays report pins on an OpenStreetMap view with filters by status, priority, and area.
-- **Team Dispatch:** Staff assign reports to teams and workers. Workers update progress, report obstacles, and upload completion photos.
+- **Team Dispatch:** Staff assign reports to teams and workers. Workers acknowledge tasks, update progress, report obstacles, and upload completion photos.
 - **Offline Drafts:** Residents can save reports on their phone when offline and send them later.
 - **Notifications and Audit Logs:** Sends status alerts to users and records every system action in an administrator-only audit log.
 
 ---
 
-## User Roles
+## Account Types & Provisioning Workflow
 
-| Role | Main Permissions |
-| :--- | :--- |
-| **Administrator** | Manages the whole system. Views analytics, reports, users, roles, teams, categories, notifications, and audit logs. |
-| **Municipal Staff / Supervisor** | Reviews and verifies reports. Assigns work to teams and workers. Rejects invalid or duplicate reports with a reason. |
-| **Maintenance Worker** | Views assigned tasks and locations. Accepts jobs, updates status, notes field issues, and uploads repair photos. |
-| **Resident** | Creates an account, submits reports with photos and GPS, views own reports, adds extra info, and gets status updates. |
+| Role | How Account Is Created | Main Permissions |
+| :--- | :--- | :--- |
+| **Administrator** | Seeded by default on initial database startup (`admin@fixit.gov.za`). Additional admins can be created in the Admin Portal. | Manages the entire system: creates and manages Staff & Worker accounts, configures teams and categories, views analytics, and audits system logs. |
+| **Municipal Staff** | Created by an Administrator in the **Staff & Worker Accounts** section of the Admin Portal. | Reviews and verifies reports, assigns work to maintenance teams and workers, and rejects invalid or duplicate reports with a mandatory reason. |
+| **Maintenance Worker** | Created by an Administrator in the **Staff & Worker Accounts** section of the Admin Portal and assigned to Maintenance Teams. | Views assigned tasks and map locations, acknowledges assignments, updates field status, notes obstacles, and uploads progress/resolution photos. |
+| **Resident** | Self-registered via `/register` on the Web Portal or Mobile Application without Admin intervention. | Submits community reports with photos and GPS coordinates, views and tracks own reports, appends additional info, withdraws new reports, and receives notifications. |
 
 ---
 
@@ -81,9 +83,9 @@ Use the links below to find detailed guides on how the system is structured, how
 | What You Want to Find or Do | Guide Link |
 | :--- | :--- |
 | **Understand the Clean Architecture layers (`Domain`, `Shared`, `Applications`, `Infrastructure`, `API`)** | [docs/project_architecture.md](docs/project_architecture.md) |
-| **View the full system architecture diagram and report status workflow** | [docs/system_architecture.md](docs/system_architecture.md) |
+| **View the full system architecture diagram, account workflows, and report status workflow** | [docs/system_architecture.md](docs/system_architecture.md) |
 | **Install prerequisites, configure `.env`, and set up PostgreSQL, Backend, Web, Mobile, or Docker** | [docs/setup_guide.md](docs/setup_guide.md) |
-| **Open Swagger API docs, find Demo Account credentials, or review Authentication & Security rules** | [docs/api_and_security.md](docs/api_and_security.md) |
+| **Open Swagger API docs, view Default Admin credentials, account provisioning, and Security rules** | [docs/api_and_security.md](docs/api_and_security.md) |
 | **Read the POPIA Data Protection & Privacy Policy** | [policies/data_protection.md](policies/data_protection.md) |
 | **Read the Access Control & Security Incident Policy** | [policies/access_incident.md](policies/access_incident.md) |
 
@@ -93,7 +95,7 @@ Use the links below to find detailed guides on how the system is structured, how
 
 - Keep all secrets in `.env`. Never commit `.env` to Git.
 - Follow the 3-colour theme (`#252B2B` Charcoal, `#E88B32` Orange, `#F7F7F4` Off-white), `7px` card corners, and Bootstrap Icons (`bi-*`).
-- Test both builds before committing code:
+- Test builds before committing code:
 
 ```powershell
 dotnet build backend/Fixit.API/Fixit.API.csproj

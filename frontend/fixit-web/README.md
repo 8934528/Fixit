@@ -1,15 +1,15 @@
 # Fixit Web Portal
 
-This folder contains the municipal web portal for Fixit. It is built with React, TypeScript, Vite, and Bootstrap 5.
+This folder contains the web portal for Fixit, built with React, TypeScript, Vite, and Bootstrap 5.
 
 ## Features
 
-- Role-based dashboards for Administrators, Municipal Staff, and Maintenance Workers.
-- Live charts and report counters.
-- Interactive OpenStreetMap view using Leaflet.
-- Report review, verification, team assignment, and status updates.
-- User, role, maintenance team, and category management.
-- Notification center and read-only audit logs.
+- **Resident Self-Registration & Reporting:** Residents can register their own accounts at `/register`, sign in, submit geo-tagged community reports with photos, and track resolution progress.
+- **Staff & Worker Account Administration:** Administrators have a dedicated **Staff & Worker Accounts** section (`/users`) to create and manage Municipal Staff and Maintenance Worker accounts.
+- **Role-Based Dashboards:** Live operational counters and analytical charts for Administrators, Municipal Staff, and Maintenance Workers.
+- **Interactive OpenStreetMap View:** Leaflet map displaying geo-tagged report markers with status, category, priority, and ward filters.
+- **Dispatch & Lifecycle Management:** Report verification, maintenance team assignment, worker acknowledgement, status transitions, and photo uploads.
+- **Governance:** Maintenance team management, category/SLA configuration, notification center, and read-only administrator audit logs.
 
 ## Quick Start
 

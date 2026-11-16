@@ -4,16 +4,19 @@
 @inject NavigationManager Nav
 
 <div class="card p-3 mt-2">
-    <h1 class="h5 fw-bold mb-1">Resident Registration</h1>
-    <p class="text-muted small mb-3">Create an account to report issues in your ward.</p>
-
-    <div class="mb-2">
-        <label class="form-label small fw-semibold">Full Name</label>
-        <input type="text" class="form-control" @bind="_fullName" placeholder="e.g., Sipho Ndlovu" />
+    <div class="text-center mb-3">
+        <img src="fixit-logo.png" alt="Fixit Logo" class="rounded mx-auto mb-2 d-block" style="width: 48px; height: 48px; object-fit: contain;" />
+        <h1 class="h5 fw-bold mb-1">Resident Registration</h1>
+        <p class="text-muted small mb-0">Create your resident account to report issues in your ward</p>
     </div>
 
     <div class="mb-2">
-        <label class="form-label small fw-semibold">Email Address</label>
+        <label class="form-label small fw-semibold">Full Name *</label>
+        <input type="text" class="form-control" @bind="_fullName" placeholder="e.g., Thandiwe Nkosi" />
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label small fw-semibold">Email Address *</label>
         <input type="email" class="form-control" @bind="_email" placeholder="name@example.co.za" />
     </div>
 
@@ -27,13 +30,32 @@
         <input type="text" class="form-control" @bind="_area" placeholder="e.g., Ward 12 - Rosebank" />
     </div>
 
+    <div class="mb-2">
+        <label class="form-label small fw-semibold">Password (min 8 chars, upper, lower, digit) *</label>
+        <div class="input-group">
+            <input type="@(_showPassword ? "text" : "password")" class="form-control" @bind="_password" placeholder="Min. 8 characters" />
+            <button type="button" class="btn btn-outline-secondary bg-light" @onclick="() => _showPassword = !_showPassword" aria-label="@(_showPassword ? "Hide password" : "Show password")" title="@(_showPassword ? "Hide password" : "Show password")">
+                <i class="bi @(_showPassword ? "bi-eye-slash" : "bi-eye")"></i>
+            </button>
+        </div>
+    </div>
+
     <div class="mb-3">
-        <label class="form-label small fw-semibold">Password (min 8 chars, upper, lower, digit)</label>
-        <input type="password" class="form-control" @bind="_password" />
+        <label class="form-label small fw-semibold">Confirm Password *</label>
+        <input type="@(_showPassword ? "text" : "password")" class="form-control" @bind="_confirmPassword" placeholder="Re-enter password" />
     </div>
 
     <button type="button" class="btn btn-orange w-100 mb-3" disabled="@_submitting" @onclick="HandleRegister">
-        @(_submitting ? "Creating Account..." : "Register")
+        @if (_submitting)
+        {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            <span>Creating Account...</span>
+        }
+        else
+        {
+            <i class="bi bi-person-plus me-1"></i>
+            <span>Create Resident Account</span>
+        }
     </button>
 
     <div class="text-center small">
@@ -47,14 +69,33 @@
     private string _phone = string.Empty;
     private string _area = string.Empty;
     private string _password = string.Empty;
+    private string _confirmPassword = string.Empty;
+    private bool _showPassword;
     private bool _submitting;
 
     private async Task HandleRegister()
     {
+        if (string.IsNullOrWhiteSpace(_fullName) || string.IsNullOrWhiteSpace(_email) || string.IsNullOrWhiteSpace(_password))
+        {
+            Toast.ShowError("Validation", "Full name, email address, and password are required.");
+            return;
+        }
+
+        if (_password != _confirmPassword)
+        {
+            Toast.ShowError("Validation", "Passwords do not match.");
+            return;
+        }
+
         _submitting = true;
         try
         {
-            await Api.RegisterAsync(_fullName, _email, _password, _phone, _area);
+            await Api.RegisterAsync(
+                _fullName.Trim(),
+                _email.Trim(),
+                _password,
+                string.IsNullOrWhiteSpace(_phone) ? null : _phone.Trim(),
+                string.IsNullOrWhiteSpace(_area) ? null : _area.Trim());
             Toast.ShowSuccess("Registered", "Your resident account is ready.");
             Nav.NavigateTo("/");
         }
@@ -68,4 +109,3 @@
         }
     }
 }
-

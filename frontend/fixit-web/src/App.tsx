@@ -1,9 +1,10 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { ToastProvider } from './contexts/ToastContext';
+import { AuthProvider } from './contexts/AuthProvider';
+import { useAuth } from './contexts/AuthContext';
+import { ToastProvider } from './contexts/ToastProvider';
 import { AppLayout } from './components/layout/AppLayout';
-import { ForgotPasswordPage, LoginPage } from './pages/auth/AuthPages';
+import { ForgotPasswordPage, LoginPage, RegisterPage } from './pages/auth/AuthPages';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { ReportsListPage } from './pages/reports/ReportsListPage';
 import { ReportDetailPage } from './pages/reports/ReportDetailPage';
@@ -44,6 +45,14 @@ const ProtectedRoute: React.FC<{
   return <>{children}</>;
 };
 
+const HomeRedirect: React.FC = () => {
+  const { hasRole } = useAuth();
+  if (hasRole('Administrator', 'MunicipalStaff', 'MaintenanceWorker')) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return <Navigate to="/reports" replace />;
+};
+
 export function App() {
   return (
     <ToastProvider>
@@ -51,6 +60,7 @@ export function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
             <Route
@@ -61,7 +71,7 @@ export function App() {
                 </ProtectedRoute>
               }
             >
-              <Route index element={<Navigate to="/dashboard" replace />} />
+              <Route index element={<HomeRedirect />} />
               <Route
                 path="dashboard"
                 element={
@@ -122,7 +132,7 @@ export function App() {
               <Route path="settings" element={<SettingsPage />} />
             </Route>
 
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<HomeRedirect />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

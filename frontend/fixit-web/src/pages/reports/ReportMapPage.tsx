@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { categoriesApi, reportsApi } from '../../services/api';
 import type {
@@ -11,9 +11,31 @@ import { PaginationBar, PriorityBadge, StatusBadge } from '../../components/comm
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
+interface LeafletMarker {
+  on: (event: string, fn: () => void) => LeafletMarker;
+  bindTooltip: (content: string) => LeafletMarker;
+}
+
+interface LeafletLayerGroup {
+  clearLayers: () => void;
+  addLayer: (layer: LeafletMarker) => void;
+  addTo: (map: LeafletMapInstance) => LeafletLayerGroup;
+}
+
+interface LeafletMapInstance {
+  setView: (center: [number, number], zoom: number) => LeafletMapInstance;
+}
+
+interface LeafletGlobal {
+  map: (element: HTMLElement) => LeafletMapInstance;
+  tileLayer: (url: string, options: Record<string, unknown>) => { addTo: (map: LeafletMapInstance) => void };
+  layerGroup: () => LeafletLayerGroup;
+  circleMarker: (coords: [number, number], options: Record<string, unknown>) => LeafletMarker;
+}
+
 declare global {
   interface Window {
-    L?: any;
+    L?: LeafletGlobal;
   }
 }
 
@@ -26,8 +48,8 @@ export const ReportMapPage: React.FC = () => {
   const isWorkerOnly = !isStaffOrAdmin && hasRole('MaintenanceWorker');
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<any>(null);
-  const markersLayerRef = useRef<any>(null);
+  const mapInstanceRef = useRef<LeafletMapInstance | null>(null);
+  const markersLayerRef = useRef<LeafletLayerGroup | null>(null);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [markers, setMarkers] = useState<MapReportMarker[]>([]);
@@ -43,7 +65,7 @@ export const ReportMapPage: React.FC = () => {
     categoriesApi.getAll(false).then(setCategories).catch(() => {});
   }, []);
 
-  const loadMarkers = () => {
+  const loadMarkers = useCallback(() => {
     reportsApi
       .getMapMarkers({
         status: status || undefined,
@@ -54,18 +76,18 @@ export const ReportMapPage: React.FC = () => {
       .then((list) => {
         setMarkers(list);
         setPageNumber(1);
-        if (list.length > 0 && !selectedMarker) {
-          setSelectedMarker(list[0]);
+        if (list.length > 0) {
+          setSelectedMarker((prev) => prev ?? list[0]);
         }
       })
       .catch((err) =>
         showToast('Map Error', err instanceof Error ? err.message : 'Failed to load map markers', 'error')
       );
-  };
+  }, [areaOrWard, categoryId, priority, showToast, status]);
 
   useEffect(() => {
     loadMarkers();
-  }, [status, categoryId, priority]);
+  }, [loadMarkers]);
 
   useEffect(() => {
     if (!mapContainerRef.current || !window.L) return;
@@ -84,6 +106,7 @@ export const ReportMapPage: React.FC = () => {
 
     const L = window.L;
     const layer = markersLayerRef.current;
+    if (!layer) return;
     layer.clearLayers();
 
     markers.forEach((m) => {

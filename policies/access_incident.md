@@ -19,7 +19,7 @@ Fixit gives each user only the access they need to do their job. The server chec
 
 ## 2. Login Security
 
-- **Strong Passwords:** Passwords must be at least 8 characters long. They must include uppercase letters, lowercase letters, numbers, and symbols.
+- **Strong Passwords:** Passwords must be at least 8 characters long and include uppercase letters, lowercase letters, and numbers.
 - **Tokens:** Logins use short 30-minute JWT access tokens and refresh tokens stored in the database.
 - **Lockout Protection:** Rate limits and account lockouts stop repeated password guessing.
 - **Ending Sessions:** Logging out cancels the refresh token right away. Deactivating an account blocks all logins.

@@ -46,7 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     to: '/users',
     icon: 'bi-person-gear',
-    label: 'User Management',
+    label: 'Staff & Worker Accounts',
     roles: ['Administrator'],
   },
   {

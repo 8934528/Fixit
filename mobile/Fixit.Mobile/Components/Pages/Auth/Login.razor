@@ -12,7 +12,7 @@
 
     <div class="mb-3">
         <label class="form-label small fw-semibold">Email Address</label>
-        <input type="email" class="form-control" @bind="_email" placeholder="resident@fixit.co.za" />
+        <input type="email" class="form-control" @bind="_email" placeholder="name@example.co.za" />
     </div>
 
     <div class="mb-3">
@@ -21,7 +21,7 @@
             <a href="/forgot-password" class="small text-decoration-none">Forgot?</a>
         </div>
         <div class="input-group">
-            <input type="@(_showPassword ? "text" : "password")" class="form-control" @bind="_password" />
+            <input type="@(_showPassword ? "text" : "password")" class="form-control" @bind="_password" placeholder="Enter password" />
             <button type="button" class="btn btn-outline-secondary bg-light" @onclick="() => _showPassword = !_showPassword" aria-label="@(_showPassword ? "Hide password" : "Show password")" title="@(_showPassword ? "Hide password" : "Show password")">
                 <i class="bi @(_showPassword ? "bi-eye-slash" : "bi-eye")"></i>
             </button>
@@ -37,7 +37,7 @@
         else
         {
             <i class="bi bi-box-arrow-in-right me-1"></i>
-            <span>Login</span>
+            <span>Sign In</span>
         }
     </button>
 
@@ -47,8 +47,8 @@
 </div>
 
 @code {
-    private string _email = "resident@fixit.co.za";
-    private string _password = "Resident@Fixit2026!";
+    private string _email = string.Empty;
+    private string _password = string.Empty;
     private bool _showPassword;
     private bool _submitting;
 
@@ -77,4 +77,3 @@
         }
     }
 }
-

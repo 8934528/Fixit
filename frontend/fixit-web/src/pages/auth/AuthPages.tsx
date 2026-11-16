@@ -10,8 +10,8 @@ export const LoginPage: React.FC = () => {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('admin@fixit.gov.za');
-  const [password, setPassword] = useState('Admin@Fixit2026!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -33,11 +33,6 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const fillDemoRole = (demoEmail: string, demoPass: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-  };
-
   return (
     <div
       className="min-vh-100 d-flex align-items-center justify-content-center p-3"
@@ -54,7 +49,7 @@ export const LoginPage: React.FC = () => {
             />
             <h1 className="h4 mb-1">Fixit Municipal Portal</h1>
             <p className="text-muted small mb-0">
-              Community Issue Reporting & Operations Management
+              Community Issue Reporting &amp; Operations Management
             </p>
           </div>
 
@@ -71,7 +66,7 @@ export const LoginPage: React.FC = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@fixit.gov.za"
+                  placeholder="name@example.co.za"
                 />
               </div>
             </div>
@@ -93,6 +88,7 @@ export const LoginPage: React.FC = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
                 />
                 <button
                   type="button"
@@ -119,7 +115,7 @@ export const LoginPage: React.FC = () => {
               ) : (
                 <>
                   <i className="bi bi-box-arrow-in-right me-2" />
-                  Login
+                  Sign In
                 </>
               )}
             </button>
@@ -127,38 +123,237 @@ export const LoginPage: React.FC = () => {
 
           <hr className="my-4" />
 
-          <div className="small text-muted mb-2 fw-semibold">
-            Quick Demo Role Switcher (Seeded Accounts):
+          <div className="text-center small">
+            <span className="text-muted">Community resident without an account?</span>{' '}
+            <Link to="/register" className="fw-semibold text-decoration-none">
+              Register as a Resident
+            </Link>
           </div>
-          <div className="d-flex flex-wrap gap-2">
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const RegisterPage: React.FC = () => {
+  const { register } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [residentialArea, setResidentialArea] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (password !== confirmPassword) {
+      showToast('Validation Error', 'Passwords do not match.', 'error');
+      return;
+    }
+
+    if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      showToast(
+        'Password Requirements',
+        'Password must be at least 8 characters and include uppercase, lowercase, and a number.',
+        'error'
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const profile = await register({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+        phoneNumber: phoneNumber.trim() || undefined,
+        residentialArea: residentialArea.trim() || undefined,
+      });
+      showToast(
+        'Account Registered',
+        `Welcome, ${profile.fullName}! You can now submit and track community reports.`,
+        'success'
+      );
+      navigate('/reports');
+    } catch (err) {
+      showToast(
+        'Registration Failed',
+        err instanceof Error ? err.message : 'Unable to complete registration',
+        'error'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div
+      className="min-vh-100 d-flex align-items-center justify-content-center p-3"
+      style={{ backgroundColor: '#252B2B' }}
+    >
+      <div className="card w-100" style={{ maxWidth: '520px' }}>
+        <div className="card-body p-4">
+          <div className="text-center mb-4">
+            <img
+              src={fixitLogo}
+              alt="Fixit Logo"
+              className="rounded mb-2"
+              style={{ width: 48, height: 48, objectFit: 'contain' }}
+            />
+            <h1 className="h4 mb-1">Resident Self-Registration</h1>
+            <p className="text-muted small mb-0">
+              Create your resident account to report municipal infrastructure issues and track repairs
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit}>
+            <div className="mb-3">
+              <label className="form-label fw-medium">Full Name *</label>
+              <div className="input-group">
+                <span className="input-group-text bg-light">
+                  <i className="bi bi-person" />
+                </span>
+                <input
+                  type="text"
+                  className="form-control"
+                  required
+                  maxLength={120}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="e.g., Thandiwe Nkosi"
+                />
+              </div>
+            </div>
+
+            <div className="mb-3">
+              <label className="form-label fw-medium">Email Address *</label>
+              <div className="input-group">
+                <span className="input-group-text bg-light">
+                  <i className="bi bi-envelope" />
+                </span>
+                <input
+                  type="email"
+                  className="form-control"
+                  required
+                  maxLength={180}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.co.za"
+                />
+              </div>
+            </div>
+
+            <div className="row g-3 mb-3">
+              <div className="col-md-6">
+                <label className="form-label fw-medium">Phone Number</label>
+                <div className="input-group">
+                  <span className="input-group-text bg-light">
+                    <i className="bi bi-telephone" />
+                  </span>
+                  <input
+                    type="tel"
+                    className="form-control"
+                    maxLength={30}
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    placeholder="+27 72 000 0000"
+                  />
+                </div>
+              </div>
+              <div className="col-md-6">
+                <label className="form-label fw-medium">Residential Ward / Suburb</label>
+                <div className="input-group">
+                  <span className="input-group-text bg-light">
+                    <i className="bi bi-geo-alt" />
+                  </span>
+                  <input
+                    type="text"
+                    className="form-control"
+                    maxLength={120}
+                    value={residentialArea}
+                    onChange={(e) => setResidentialArea(e.target.value)}
+                    placeholder="e.g., Ward 12 - Rosebank"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="row g-3 mb-3">
+              <div className="col-md-6">
+                <label className="form-label fw-medium">Password *</label>
+                <div className="input-group">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    className="form-control"
+                    required
+                    minLength={8}
+                    maxLength={100}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Min. 8 characters"
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary bg-light"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
+                  </button>
+                </div>
+              </div>
+              <div className="col-md-6">
+                <label className="form-label fw-medium">Confirm Password *</label>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className="form-control"
+                  required
+                  minLength={8}
+                  maxLength={100}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter password"
+                />
+              </div>
+            </div>
+
+            <div className="form-text small mb-3">
+              Password must be at least 8 characters long and include uppercase, lowercase, and numeric characters.
+            </div>
+
             <button
-              type="button"
-              className="btn btn-sm btn-outline-charcoal"
-              onClick={() => fillDemoRole('admin@fixit.gov.za', 'Admin@Fixit2026!')}
+              type="submit"
+              className="btn btn-orange w-100 py-2"
+              disabled={loading}
             >
-              Administrator
+              {loading ? (
+                <>
+                  <span className="spinner-border spinner-border-sm me-2" />
+                  Creating Account...
+                </>
+              ) : (
+                <>
+                  <i className="bi bi-person-plus me-2" />
+                  Create Resident Account
+                </>
+              )}
             </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-charcoal"
-              onClick={() => fillDemoRole('staff@fixit.gov.za', 'Staff@Fixit2026!')}
-            >
-              Municipal Staff
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-charcoal"
-              onClick={() => fillDemoRole('worker@fixit.gov.za', 'Worker@Fixit2026!')}
-            >
-              Worker
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-charcoal"
-              onClick={() => fillDemoRole('resident@fixit.co.za', 'Resident@Fixit2026!')}
-            >
-              Resident
-            </button>
+          </form>
+
+          <hr className="my-4" />
+
+          <div className="text-center small">
+            <span className="text-muted">Already have an account?</span>{' '}
+            <Link to="/login" className="fw-semibold text-decoration-none">
+              Sign In
+            </Link>
           </div>
         </div>
       </div>
@@ -170,7 +365,7 @@ export const ForgotPasswordPage: React.FC = () => {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
-  const [resetTokenHint, setResetTokenHint] = useState<string | null>(null);
+  const [verificationCode, setVerificationCode] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
@@ -181,9 +376,9 @@ export const ForgotPasswordPage: React.FC = () => {
     setLoading(true);
     try {
       const res = await authApi.forgotPassword(email.trim());
-      if (res.resetCodeDemoHint) {
-        setResetTokenHint(res.resetCodeDemoHint);
-        setTokenInput(res.resetCodeDemoHint);
+      if (res.verificationCode) {
+        setVerificationCode(res.verificationCode);
+        setTokenInput(res.verificationCode);
       }
       showToast('Reset Requested', 'Verification code generated.', 'success');
     } catch (err) {
@@ -227,7 +422,7 @@ export const ForgotPasswordPage: React.FC = () => {
             </p>
           </div>
 
-          {!resetTokenHint ? (
+          {!verificationCode ? (
             <form onSubmit={handleRequestCode}>
               <div className="mb-3">
                 <label className="form-label fw-medium">Email Address</label>
@@ -240,13 +435,13 @@ export const ForgotPasswordPage: React.FC = () => {
                 />
               </div>
               <button type="submit" className="btn btn-orange w-100" disabled={loading}>
-                {loading ? 'Sending...' : 'Request'}
+                {loading ? 'Sending...' : 'Request Reset Code'}
               </button>
             </form>
           ) : (
             <form onSubmit={handleResetPassword}>
               <div className="p-2 mb-3 rounded border bg-light small">
-                <strong>Verification Token:</strong> <code>{resetTokenHint}</code>
+                <strong>Verification Code:</strong> <code>{verificationCode}</code>
               </div>
               <div className="mb-3">
                 <label className="form-label fw-medium">Reset Code</label>
@@ -281,14 +476,14 @@ export const ForgotPasswordPage: React.FC = () => {
                 </div>
               </div>
               <button type="submit" className="btn btn-orange w-100" disabled={loading}>
-                {loading ? 'Updating...' : 'Reset'}
+                {loading ? 'Updating...' : 'Reset Password'}
               </button>
             </form>
           )}
 
           <div className="mt-3 text-center">
             <Link to="/login" className="small text-decoration-none">
-              <i className="bi bi-arrow-left me-1" /> Back to Login
+              <i className="bi bi-arrow-left me-1" /> Back to Sign In
             </Link>
           </div>
         </div>
@@ -296,4 +491,3 @@ export const ForgotPasswordPage: React.FC = () => {
     </div>
   );
 };
-

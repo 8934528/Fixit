@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { reportsApi } from '../../services/api';
 import type { DashboardStatistics } from '../../types/models';
@@ -21,8 +21,7 @@ export const DashboardPage: React.FC = () => {
   const isStaff = hasRole('MunicipalStaff');
   const isStaffOrAdmin = isAdmin || isStaff;
 
-  const loadStats = () => {
-    setLoading(true);
+  const loadStats = useCallback(() => {
     reportsApi
       .getStatistics()
       .then(setStats)
@@ -30,11 +29,11 @@ export const DashboardPage: React.FC = () => {
         showToast('Error', err instanceof Error ? err.message : 'Failed to load dashboard', 'error')
       )
       .finally(() => setLoading(false));
-  };
+  }, [showToast]);
 
   useEffect(() => {
     loadStats();
-  }, []);
+  }, [loadStats]);
 
   if (loading || !stats) {
     return <LoadingState message="Loading live municipal operational statistics..." />;
@@ -145,7 +144,10 @@ export const DashboardPage: React.FC = () => {
           <button
             type="button"
             className="btn btn-outline-charcoal"
-            onClick={loadStats}
+            onClick={() => {
+              setLoading(true);
+              loadStats();
+            }}
             title="Refresh statistics"
           >
             <i className="bi bi-arrow-clockwise me-1" /> Refresh

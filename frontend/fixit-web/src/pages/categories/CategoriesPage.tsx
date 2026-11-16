@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { categoriesApi } from '../../services/api';
 import type { Category, ReportPriority } from '../../types/models';
 import {
@@ -31,8 +31,7 @@ export const CategoriesPage: React.FC = () => {
   const [targetHours, setTargetHours] = useState(72);
   const [isActive, setIsActive] = useState(true);
 
-  const loadCategories = () => {
-    setLoading(true);
+  const loadCategories = useCallback(() => {
     categoriesApi
       .getAll(true)
       .then(setCategories)
@@ -40,11 +39,11 @@ export const CategoriesPage: React.FC = () => {
         showToast('Error', err instanceof Error ? err.message : 'Failed to load categories', 'error')
       )
       .finally(() => setLoading(false));
-  };
+  }, [showToast]);
 
   useEffect(() => {
     loadCategories();
-  }, []);
+  }, [loadCategories]);
 
   const openCreate = () => {
     setEditing(null);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { categoriesApi, reportsApi, teamsApi } from '../../services/api';
 import type {
@@ -47,7 +47,10 @@ export const ReportsListPage: React.FC = () => {
   const [toDate, setToDate] = useState('');
   const [sortBy, setSortBy] = useState('SubmittedAtUtc');
   const [sortDesc, setSortDesc] = useState(true);
-  const [pageNumber, setPageNumber] = useState(1);
+  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [submittedArea, setSubmittedArea] = useState('');
+  const [submittedFromDate, setSubmittedFromDate] = useState('');
+  const [submittedToDate, setSubmittedToDate] = useState('');
 
   useEffect(() => {
     categoriesApi.getAll(false).then(setCategories).catch(() => {});
@@ -56,18 +59,17 @@ export const ReportsListPage: React.FC = () => {
     }
   }, [isStaffOrAdmin]);
 
-  const loadReports = (targetPage = pageNumber) => {
-    setLoading(true);
+  const loadReports = useCallback((targetPage = 1) => {
     reportsApi
       .getReports({
-        search: search.trim() || undefined,
+        search: submittedSearch.trim() || undefined,
         status: status || undefined,
         categoryId: categoryId || undefined,
         priority: priority || undefined,
         assignedTeamId: isStaffOrAdmin ? assignedTeamId || undefined : undefined,
-        areaOrWard: areaOrWard.trim() || undefined,
-        fromDateUtc: fromDate ? new Date(fromDate).toISOString() : undefined,
-        toDateUtc: toDate ? new Date(toDate).toISOString() : undefined,
+        areaOrWard: submittedArea.trim() || undefined,
+        fromDateUtc: submittedFromDate ? new Date(submittedFromDate).toISOString() : undefined,
+        toDateUtc: submittedToDate ? new Date(submittedToDate).toISOString() : undefined,
         sortBy,
         sortDescending: sortDesc,
         pageNumber: targetPage,
@@ -75,21 +77,36 @@ export const ReportsListPage: React.FC = () => {
       })
       .then((res) => {
         setData(res);
-        setPageNumber(targetPage);
       })
       .catch((err) =>
         showToast('Error', err instanceof Error ? err.message : 'Failed to load reports', 'error')
       )
       .finally(() => setLoading(false));
-  };
+  }, [
+    assignedTeamId,
+    categoryId,
+    isStaffOrAdmin,
+    priority,
+    showToast,
+    sortBy,
+    sortDesc,
+    status,
+    submittedArea,
+    submittedFromDate,
+    submittedSearch,
+    submittedToDate,
+  ]);
 
   useEffect(() => {
     loadReports(1);
-  }, [status, categoryId, priority, assignedTeamId, sortBy, sortDesc]);
+  }, [loadReports]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    loadReports(1);
+    setSubmittedSearch(search);
+    setSubmittedArea(areaOrWard);
+    setSubmittedFromDate(fromDate);
+    setSubmittedToDate(toDate);
   };
 
   const handleResetFilters = () => {
@@ -103,7 +120,10 @@ export const ReportsListPage: React.FC = () => {
     setToDate('');
     setSortBy('SubmittedAtUtc');
     setSortDesc(true);
-    setTimeout(() => loadReports(1), 0);
+    setSubmittedSearch('');
+    setSubmittedArea('');
+    setSubmittedFromDate('');
+    setSubmittedToDate('');
   };
 
   const handleExportCsv = async () => {

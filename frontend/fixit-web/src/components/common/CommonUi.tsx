@@ -176,10 +176,17 @@ export const AuthPhoto: React.FC<{
 
   useEffect(() => {
     let active = true;
+    let createdUrl = '';
+
     reportsApi
       .fetchPhotoBlobUrl(downloadUrl)
       .then((url) => {
-        if (active) setBlobUrl(url);
+        if (active) {
+          createdUrl = url;
+          setBlobUrl(url);
+        } else {
+          URL.revokeObjectURL(url);
+        }
       })
       .catch(() => {
         if (active) setFailed(true);
@@ -187,7 +194,7 @@ export const AuthPhoto: React.FC<{
 
     return () => {
       active = false;
-      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
   }, [downloadUrl]);
 

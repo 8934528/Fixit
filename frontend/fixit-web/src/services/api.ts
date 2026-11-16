@@ -170,7 +170,7 @@ export const authApi = {
     }, false),
 
   forgotPassword: (email: string) =>
-    request<{ resetCodeDemoHint?: string }>('/auth/forgot-password', {
+    request<{ verificationCode?: string }>('/auth/forgot-password', {
       method: 'POST',
       body: JSON.stringify({ email }),
     }, false),
@@ -213,6 +213,21 @@ export const reportsApi = {
     request<ReportDetail>('/reports/multipart', {
       method: 'POST',
       body: formData,
+    }),
+
+  appendResidentInfo: (
+    id: string,
+    payload: { additionalInformation: string; updatedAddressDescription?: string }
+  ) =>
+    request<ReportDetail>(`/reports/${id}/resident-info`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  withdrawReport: (id: string, reason?: string) =>
+    request<null>(`/reports/${id}/withdraw`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
     }),
 
   assignReport: (

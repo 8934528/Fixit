@@ -2,14 +2,14 @@
 
 > Back to [Main README](../README.md)
 
-This guide explains how to explore the Fixit REST API, sign in using seeded demo accounts, and understand the platform's authentication and security controls.
+This guide explains how to explore the Fixit REST API, sign in with the default System Administrator account, provision Staff and Maintenance Worker accounts, self-register Resident accounts, and understand the platform's authentication and security controls.
 
 ---
 
 ## Table of Contents
 
 1. [API Documentation](#1-api-documentation)
-2. [Authentication Overview & Demo Accounts](#2-authentication-overview--demo-accounts)
+2. [Authentication & Account Provisioning](#2-authentication--account-provisioning)
 3. [Security Information](#3-security-information)
 
 ---
@@ -23,25 +23,35 @@ Start `Fixit.API` and open these links in your browser:
 
 ---
 
-## 2. Authentication Overview & Demo Accounts
+## 2. Authentication & Account Provisioning
 
-- **Passwords:** Hashed with PBKDF2-SHA512 and a unique cryptographic salt per user.
-- **Tokens:** Uses 30-minute JWT access tokens and refresh tokens stored in the database.
+- **Passwords:** Hashed with PBKDF2-SHA512 and a unique cryptographic salt per user. Passwords must be at least 8 characters and contain uppercase, lowercase, and numeric characters.
+- **Tokens:** Uses 30-minute JWT access tokens and rotating refresh tokens stored in the database.
 
-### Seeded Demo Accounts
+### Default System Administrator Account
 
-| Role | Email | Password |
+On initial startup, the database seeder provisions the system roles, standard report categories, and only the default System Administrator account:
+
+| Role | Email | Default Password |
 | :--- | :--- | :--- |
 | **Administrator** | `admin@fixit.gov.za` | `Admin@Fixit2026!` |
-| **Municipal Staff** | `staff@fixit.gov.za` | `Staff@Fixit2026!` |
-| **Maintenance Worker** | `worker@fixit.gov.za` | `Worker@Fixit2026!` |
-| **Resident** | `resident@fixit.co.za` | `Resident@Fixit2026!` |
+
+> **Important:** Change the default Administrator password via **Profile & Settings** immediately when deploying to production.
+
+### Account Types & Onboarding Workflows
+
+1. **Municipal Staff & Maintenance Workers (`POST /api/users`):**
+   - Provisioned exclusively by an **Administrator** in the **Staff & Worker Accounts** section (`/users`) of the Web Portal.
+   - Administrators can create accounts with the `MunicipalStaff` or `MaintenanceWorker` role, assign departments, edit details, and activate or deactivate accounts at any time.
+2. **Residents (`POST /api/auth/register`):**
+   - Residents self-register directly via the **Resident Self-Registration** page (`/register`) on either the **Web Portal** or the **Mobile Application** without requiring Administrator intervention.
+   - Upon registration, a `Resident` role is assigned automatically and the resident is signed in to submit and track community reports.
 
 ---
 
 ## 3. Security Information
 
-- **Server Checks:** The server checks user roles, report ownership, and status rules on every request.
+- **Server Checks:** The server verifies user roles, report ownership, and status transition rules on every request.
 - **Safe Photo Uploads:** Only `JPEG`, `PNG`, and `WEBP` images up to 5 MB are allowed. Files are renamed with GUIDs and stored outside the public web folder.
 - **API Protection:** Includes rate limiting, account lockouts after 5 failed logins, strict CORS rules, and security headers.
 - **Privacy-Preserving Audit Logs:** Administrative and operational actions are recorded in a simplified, read-only audit trail accessible strictly to Administrators, without logging personal IP addresses.

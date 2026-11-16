@@ -228,9 +228,9 @@ public class MobileApiClient(HttpClient httpClient)
         var response = await httpClient.PostAsJsonAsync("auth/forgot-password", new { email });
         var doc = await response.Content.ReadFromJsonAsync<JsonElement>();
         if (doc.TryGetProperty("data", out var data) &&
-            data.TryGetProperty("resetCodeDemoHint", out var hint))
+            data.TryGetProperty("verificationCode", out var code))
         {
-            return hint.GetString();
+            return code.GetString();
         }
         return null;
     }

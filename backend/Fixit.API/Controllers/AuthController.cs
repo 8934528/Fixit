@@ -50,7 +50,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     {
         var tokenInfo = await authService.RequestPasswordResetAsync(request, this.GetClientIp(), ct);
         return Ok(ApiResponse<object>.Ok(
-            new { ResetCodeDemoHint = tokenInfo },
+            new { VerificationCode = tokenInfo },
             "If an active account matches that email, a password reset code has been generated."));
     }
 

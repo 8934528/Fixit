@@ -431,7 +431,16 @@ public class UserService(
 
         if (!string.IsNullOrWhiteSpace(filter.Role))
         {
-            query = query.Where(u => u.UserRoles.Any(ur => ur.Role.Name == filter.Role));
+            if (filter.Role == "StaffAndWorkers")
+            {
+                query = query.Where(u => u.UserRoles.Any(ur =>
+                    ur.Role.Name == RoleNames.MunicipalStaff ||
+                    ur.Role.Name == RoleNames.MaintenanceWorker));
+            }
+            else
+            {
+                query = query.Where(u => u.UserRoles.Any(ur => ur.Role.Name == filter.Role));
+            }
         }
 
         if (filter.Status.HasValue)

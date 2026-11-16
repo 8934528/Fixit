@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { auditApi, notificationsApi } from '../../services/api';
 import type {
@@ -46,8 +46,7 @@ export const NotificationsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<NotificationDeliveryStatus | ''>('');
   const [loading, setLoading] = useState(true);
 
-  const loadMy = () => {
-    setLoading(true);
+  const loadMy = useCallback(() => {
     notificationsApi
       .getMy(false)
       .then((list) => {
@@ -56,21 +55,20 @@ export const NotificationsPage: React.FC = () => {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  };
+  }, []);
 
-  const loadAdmin = (page = 1) => {
-    setLoading(true);
+  const loadAdmin = useCallback((page = 1) => {
     notificationsApi
       .getAdminList(statusFilter, page, ADMIN_DELIVERY_PAGE_SIZE)
       .then(setAdminData)
       .catch(() => {})
       .finally(() => setLoading(false));
-  };
+  }, [statusFilter]);
 
   useEffect(() => {
     if (tab === 'my' || !isAdmin) loadMy();
     else loadAdmin(1);
-  }, [tab, statusFilter, isAdmin]);
+  }, [tab, statusFilter, isAdmin, loadMy, loadAdmin]);
 
   const handleMarkRead = async (id: string) => {
     await notificationsApi.markRead(id);
@@ -304,8 +302,7 @@ export const AuditLogsPage: React.FC = () => {
 
   const isAdmin = hasRole('Administrator');
 
-  const loadLogs = (page = pageNumber) => {
-    setLoading(true);
+  const loadLogs = useCallback((page = pageNumber) => {
     auditApi
       .getLogs({
         search: search.trim() || undefined,
@@ -321,13 +318,13 @@ export const AuditLogsPage: React.FC = () => {
         showToast('Error', err instanceof Error ? err.message : 'Failed to load audit logs', 'error')
       )
       .finally(() => setLoading(false));
-  };
+  }, [entityName, pageNumber, search, showToast]);
 
   useEffect(() => {
     if (isAdmin) {
       loadLogs(1);
     }
-  }, [entityName, isAdmin]);
+  }, [entityName, isAdmin, loadLogs]);
 
   if (!isAdmin) {
     return <Navigate to="/reports" replace />;

@@ -2,15 +2,15 @@
 
 ## 1. Overview
 
-Fixit uses Clean Architecture for the backend. It connects to a React web portal for staff and a .NET MAUI app for residents.
+Fixit uses Clean Architecture for the backend. It connects to a React web portal (used by Administrators, Municipal Staff, Maintenance Workers, and Residents) and a .NET MAUI Blazor Hybrid mobile app for Residents.
 
 ```text
 +-------------------------------------------------------------------------+
 |                              CLIENTS                                    |
 |                                                                         |
 |  +---------------------------------+  +------------------------------+  |
-|  |   React Web Dashboard (Vite)    |  |  .NET MAUI Blazor Hybrid App |  |
-|  | (Admin / Staff / Worker Portal) |  |     (Resident Mobile App)    |  |
+|  |   React Web Portal (Vite)       |  |  .NET MAUI Blazor Hybrid App |  |
+|  | (Admin/Staff/Worker & Resident) |  |     (Resident Mobile App)    |  |
 |  +----------------+----------------+  +--------------+---------------+  |
 +-------------------|----------------------------------|------------------+
                     | HTTPS / REST JSON (JWT Bearer)   |
@@ -41,12 +41,20 @@ Fixit uses Clean Architecture for the backend. It connects to a React web portal
 - `Fixit.Domain`: Has no outside project links. Holds database entities, enums, and workflow rules.
 - `Fixit.Shared`: Holds common API response wrappers, paging models, and shared constants.
 - `Fixit.Applications`: Uses `Domain` and `Shared`. Defines DTOs, custom errors, and service interfaces.
-- `Fixit.Infrastructure`: Uses `Applications`, `Domain`, and `Shared`. Handles PostgreSQL, EF Core migrations, seed data, file storage, and security services.
+- `Fixit.Infrastructure`: Uses `Applications`, `Domain`, and `Shared`. Handles PostgreSQL, EF Core migrations, initial system seeding (roles, report categories, and the default Administrator account), file storage, and security services.
 - `Fixit.API`: Entry point for the server. Sets up controllers, `.env` checks, middleware, rate limits, CORS, and Swagger.
 
 ---
 
-## 3. Report Status Workflow
+## 3. Account Provisioning & Role Workflows
+
+1. **System Seeding:** On startup, `DatabaseSeeder` ensures the four system roles (`Administrator`, `MunicipalStaff`, `MaintenanceWorker`, `Resident`), the 10 standard municipal report categories, and the default System Administrator account (`admin@fixit.gov.za`) exist.
+2. **Staff & Worker Management:** Administrators sign in to the Web Portal and use the **Staff & Worker Accounts** section (`/users`) to create and manage `MunicipalStaff` and `MaintenanceWorker` accounts.
+3. **Resident Self-Registration:** Residents self-register via `/register` on either the Web Portal or the Mobile App (`POST /api/auth/register`). They are automatically assigned the `Resident` role and can immediately sign in and submit community reports.
+
+---
+
+## 4. Report Status Workflow
 
 The server controls how a report moves from one status to the next:
 
@@ -64,7 +72,7 @@ Every status change saves a history record, sends a notification to the resident
 
 ---
 
-## 4. Security Design
+## 5. Security Design
 
 1. **Environment Secrets:** Database settings and JWT keys come from `.env`. The server checks them before starting.
 2. **Authentication:** Uses PBKDF2-SHA512 password hashing, 30-minute JWT access tokens, and database refresh tokens.

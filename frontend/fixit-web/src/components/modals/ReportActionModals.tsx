@@ -347,7 +347,7 @@ export const CreateReportModal: React.FC<{
 }> = ({ isOpen, categories, canSelectPriority = true, onClose, onCreated }) => {
   const { showToast } = useToast();
   const [title, setTitle] = useState('');
-  const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
+  const [categoryId, setCategoryId] = useState('');
   const [priority, setPriority] = useState<ReportPriority>('Medium');
   const [description, setDescription] = useState('');
   const [latitude, setLatitude] = useState('-26.195246');
@@ -356,6 +356,8 @@ export const CreateReportModal: React.FC<{
   const [areaOrWard, setAreaOrWard] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+
+  const selectedCategoryId = categoryId || categories[0]?.id || '';
 
   if (!isOpen) return null;
 
@@ -383,7 +385,7 @@ export const CreateReportModal: React.FC<{
       const fd = new FormData();
       fd.append('Title', title.trim());
       fd.append('Description', description.trim());
-      fd.append('CategoryId', categoryId || categories[0]?.id || '');
+      fd.append('CategoryId', selectedCategoryId);
       fd.append('Latitude', latitude);
       fd.append('Longitude', longitude);
       fd.append('AddressDescription', addressDescription.trim());
@@ -433,7 +435,7 @@ export const CreateReportModal: React.FC<{
               <select
                 className="form-select"
                 required
-                value={categoryId}
+                value={selectedCategoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
               >
                 {categories.map((c) => (
