@@ -8,12 +8,18 @@ import {
   TeamPerformanceTable,
   TimeSeriesComparisonChart,
 } from '../../components/charts/DashboardCharts';
+import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
 export const DashboardPage: React.FC = () => {
+  const { hasRole } = useAuth();
   const { showToast } = useToast();
   const [stats, setStats] = useState<DashboardStatistics | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const isAdmin = hasRole('Administrator');
+  const isStaff = hasRole('MunicipalStaff');
+  const isStaffOrAdmin = isAdmin || isStaff;
 
   const loadStats = () => {
     setLoading(true);
@@ -34,28 +40,106 @@ export const DashboardPage: React.FC = () => {
     return <LoadingState message="Loading live municipal operational statistics..." />;
   }
 
-  const kpiCards = [
-    { label: 'Total Reports', value: stats.totalReports, icon: 'bi-layers', accent: false },
-    { label: 'New Reports', value: stats.newReports, icon: 'bi-inbox-fill', accent: true },
-    { label: 'Pending Review', value: stats.pendingReports, icon: 'bi-hourglass-split', accent: false },
-    { label: 'Awaiting Assignment', value: stats.awaitingAssignmentReports, icon: 'bi-person-exclamation', accent: true },
-    { label: 'In Progress', value: stats.inProgressReports, icon: 'bi-tools', accent: false },
-    { label: 'Resolved Reports', value: stats.resolvedReports, icon: 'bi-check2-circle', accent: false },
-    { label: 'Rejected / Duplicate', value: stats.rejectedReports, icon: 'bi-x-octagon', accent: false },
-    { label: 'Overdue Reports', value: stats.overdueReports, icon: 'bi-exclamation-triangle-fill', accent: true },
-    { label: 'Registered Residents', value: stats.totalRegisteredResidents, icon: 'bi-house-heart', accent: false },
-    { label: 'Maintenance Workers', value: stats.totalMaintenanceWorkers, icon: 'bi-person-badge', accent: false },
-    { label: 'Active Teams', value: stats.activeMaintenanceTeams, icon: 'bi-people-fill', accent: false },
+  const allKpiCards = [
+    {
+      label: isStaffOrAdmin ? 'Total Reports' : 'My Assigned Tasks',
+      value: stats.totalReports,
+      icon: 'bi-layers',
+      accent: false,
+      visible: true,
+    },
+    {
+      label: 'New Reports',
+      value: stats.newReports,
+      icon: 'bi-inbox-fill',
+      accent: true,
+      visible: isStaffOrAdmin,
+    },
+    {
+      label: 'Pending Review',
+      value: stats.pendingReports,
+      icon: 'bi-hourglass-split',
+      accent: false,
+      visible: isStaffOrAdmin,
+    },
+    {
+      label: 'Awaiting Assignment',
+      value: stats.awaitingAssignmentReports,
+      icon: 'bi-person-exclamation',
+      accent: true,
+      visible: isStaffOrAdmin,
+    },
+    {
+      label: 'In Progress',
+      value: stats.inProgressReports,
+      icon: 'bi-tools',
+      accent: false,
+      visible: true,
+    },
+    {
+      label: isStaffOrAdmin ? 'Resolved Reports' : 'Resolved Tasks',
+      value: stats.resolvedReports,
+      icon: 'bi-check2-circle',
+      accent: false,
+      visible: true,
+    },
+    {
+      label: 'Rejected / Duplicate',
+      value: stats.rejectedReports,
+      icon: 'bi-x-octagon',
+      accent: false,
+      visible: isStaffOrAdmin,
+    },
+    {
+      label: isStaffOrAdmin ? 'Overdue Reports' : 'Overdue Tasks',
+      value: stats.overdueReports,
+      icon: 'bi-exclamation-triangle-fill',
+      accent: true,
+      visible: true,
+    },
+    {
+      label: 'Registered Residents',
+      value: stats.totalRegisteredResidents,
+      icon: 'bi-house-heart',
+      accent: false,
+      visible: isAdmin,
+    },
+    {
+      label: 'Maintenance Workers',
+      value: stats.totalMaintenanceWorkers,
+      icon: 'bi-person-badge',
+      accent: false,
+      visible: isAdmin,
+    },
+    {
+      label: 'Active Teams',
+      value: stats.activeMaintenanceTeams,
+      icon: 'bi-people-fill',
+      accent: false,
+      visible: isStaffOrAdmin,
+    },
   ];
+
+  const kpiCards = allKpiCards.filter((card) => card.visible);
+
+  const dashboardTitle = isAdmin
+    ? 'Administrator & Operations Dashboard'
+    : isStaff
+    ? 'Municipal Staff & Dispatch Dashboard'
+    : 'Field Maintenance Worker Dashboard';
+
+  const dashboardSubtitle = isAdmin
+    ? 'Real-time overview of community infrastructure reports, SLA compliance, users, and team workload.'
+    : isStaff
+    ? 'Verify incoming community reports, dispatch maintenance teams, and monitor SLA resolution.'
+    : 'Overview of maintenance tasks assigned to you and your team, active field repairs, and SLA deadlines.';
 
   return (
     <div>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
         <div>
-          <h1 className="mb-1">Administrator & Operations Dashboard</h1>
-          <p className="text-muted small mb-0">
-            Real-time overview of community infrastructure reports, SLA compliance, and team workload.
-          </p>
+          <h1 className="mb-1">{dashboardTitle}</h1>
+          <p className="text-muted small mb-0">{dashboardSubtitle}</p>
         </div>
         <div className="d-flex gap-2">
           <button
@@ -67,12 +151,12 @@ export const DashboardPage: React.FC = () => {
             <i className="bi bi-arrow-clockwise me-1" /> Refresh
           </button>
           <Link to="/reports" className="btn btn-orange">
-            <i className="bi bi-list-task me-1" /> Manage
+            <i className="bi bi-list-task me-1" /> {isStaffOrAdmin ? 'Manage' : 'My Tasks'}
           </Link>
         </div>
       </div>
 
-      {/* 11 Required KPI Cards */}
+      {/* Role-Scoped KPI Cards */}
       <div className="row g-3 mb-4">
         {kpiCards.map((kpi) => (
           <div key={kpi.label} className="col-6 col-md-4 col-xl-3">
@@ -99,9 +183,9 @@ export const DashboardPage: React.FC = () => {
         ))}
       </div>
 
-      {/* Visual Charts Row 1: Category & Status */}
+      {/* All 4 Visual Analytical Cards in the Same Row, Different Columns */}
       <div className="row g-3 mb-4">
-        <div className="col-lg-6">
+        <div className="col-12 col-md-6 col-xl-3">
           <HorizontalBarChart
             title="Reports by Category"
             icon="bi-tags"
@@ -109,7 +193,7 @@ export const DashboardPage: React.FC = () => {
             variant="orange"
           />
         </div>
-        <div className="col-lg-6">
+        <div className="col-12 col-md-6 col-xl-3">
           <HorizontalBarChart
             title="Reports by Status"
             icon="bi-pie-chart"
@@ -117,17 +201,13 @@ export const DashboardPage: React.FC = () => {
             variant="charcoal"
           />
         </div>
-      </div>
-
-      {/* Visual Charts Row 2: Time Series & Geographical Area */}
-      <div className="row g-3 mb-4">
-        <div className="col-lg-7">
+        <div className="col-12 col-md-6 col-xl-3">
           <TimeSeriesComparisonChart
             submitted={stats.reportsSubmittedOverTime}
             resolved={stats.reportsResolvedOverTime}
           />
         </div>
-        <div className="col-lg-5">
+        <div className="col-12 col-md-6 col-xl-3">
           <HorizontalBarChart
             title="Reports by Geographical Area / Ward"
             icon="bi-geo-alt"
@@ -137,13 +217,14 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Row 3: Maintenance Team Performance */}
-      <div className="row g-3">
-        <div className="col-12">
-          <TeamPerformanceTable teams={stats.teamPerformance} />
+      {/* Maintenance Team Performance (Admin & Municipal Staff Only) */}
+      {isStaffOrAdmin && (
+        <div className="row g-3">
+          <div className="col-12">
+            <TeamPerformanceTable teams={stats.teamPerformance} />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
-

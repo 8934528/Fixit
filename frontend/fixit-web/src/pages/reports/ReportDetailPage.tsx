@@ -296,7 +296,7 @@ export const ReportDetailPage: React.FC = () => {
                         value={photoType}
                         onChange={(e) => setPhotoType(e.target.value as PhotoType)}
                       >
-                        <option value="Submission">Submission</option>
+                        {isStaffOrAdmin && <option value="Submission">Submission</option>}
                         <option value="Progress">Progress</option>
                         <option value="Resolution">Resolution</option>
                       </select>
@@ -340,7 +340,7 @@ export const ReportDetailPage: React.FC = () => {
           <div className="card">
             <div className="card-header">
               <i className="bi bi-chat-left-text me-2" style={{ color: '#E88B32' }} />
-              Operational Notes & Public Updates ({report.comments.length})
+              {canManageStatus ? 'Operational Notes & Public Updates' : 'Updates & Comments'} ({report.comments.length})
             </div>
             <div className="card-body">
               {report.comments.length === 0 ? (
@@ -385,7 +385,11 @@ export const ReportDetailPage: React.FC = () => {
                     required
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="Write an internal operational note or a public update for the resident..."
+                    placeholder={
+                      canManageStatus
+                        ? 'Write an internal operational note or a public update for the resident...'
+                        : 'Write a comment or provide additional details on your report...'
+                    }
                   />
                 </div>
                 <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -469,12 +473,12 @@ export const ReportDetailPage: React.FC = () => {
               Progress Timeline
             </div>
             <div className="card-body">
-              <div className="d-flex flex-column gap-3">
+              <div className="d-flex flex-column gap-2">
                 {report.statusHistory.map((item) => (
                   <div
                     key={item.id}
-                    className="ps-3 border-start border-2"
-                    style={{ borderColor: '#E88B32' }}
+                    className="p-2 rounded border"
+                    style={{ backgroundColor: '#F7F7F4' }}
                   >
                     <div className="d-flex align-items-center justify-content-between mb-1">
                       <StatusBadge status={item.toStatus} />

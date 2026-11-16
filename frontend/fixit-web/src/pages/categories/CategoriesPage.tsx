@@ -1,9 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { categoriesApi } from '../../services/api';
 import type { Category, ReportPriority } from '../../types/models';
-import { LoadingState, PriorityBadge } from '../../components/common/CommonUi';
+import {
+  EmptyState,
+  LoadingState,
+  PaginationBar,
+  PriorityBadge,
+} from '../../components/common/CommonUi';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+
+const CATEGORIES_PAGE_SIZE = 5;
 
 export const CategoriesPage: React.FC = () => {
   const { hasRole } = useAuth();
@@ -12,6 +19,8 @@ export const CategoriesPage: React.FC = () => {
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [pageNumber, setPageNumber] = useState(1);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
@@ -88,13 +97,32 @@ export const CategoriesPage: React.FC = () => {
     return <LoadingState message="Loading report categories..." />;
   }
 
+  const filtered = categories.filter((c) => {
+    if (!search.trim()) return true;
+    const term = search.trim().toLowerCase();
+    return (
+      c.name.toLowerCase().includes(term) ||
+      c.code.toLowerCase().includes(term) ||
+      c.description.toLowerCase().includes(term)
+    );
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / CATEGORIES_PAGE_SIZE));
+  const safePage = Math.min(pageNumber, totalPages);
+  const pagedCategories = filtered.slice(
+    (safePage - 1) * CATEGORIES_PAGE_SIZE,
+    safePage * CATEGORIES_PAGE_SIZE
+  );
+
   return (
     <div>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
           <h1 className="mb-1">Report Categories & Priority Rules</h1>
           <p className="text-muted small mb-0">
-            Configure municipal report categories, default priority levels, and SLA resolution windows.
+            {isAdmin
+              ? 'Configure municipal report categories, default priority levels, and SLA resolution windows.'
+              : 'Reference guide of municipal report categories, default priorities, and target SLA hours.'}
           </p>
         </div>
         {isAdmin && (
@@ -104,66 +132,101 @@ export const CategoriesPage: React.FC = () => {
         )}
       </div>
 
-      <div className="card">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
-            <thead className="table-light">
-              <tr>
-                <th className="ps-3">Category Name</th>
-                <th>Code</th>
-                <th>Default Priority</th>
-                <th>Target SLA</th>
-                <th>Reports Logged</th>
-                <th>Status</th>
-                {isAdmin && <th className="text-end pe-3">Action</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {categories.map((c) => (
-                <tr key={c.id}>
-                  <td className="ps-3">
-                    <div className="fw-semibold">{c.name}</div>
-                    <div className="small text-muted">{c.description}</div>
-                  </td>
-                  <td>
-                    <span className="fixit-badge fixit-badge-neutral">{c.code}</span>
-                  </td>
-                  <td>
-                    <PriorityBadge priority={c.defaultPriority} />
-                  </td>
-                  <td className="small">{c.targetResolutionHours} hours</td>
-                  <td>
-                    <span className="fw-semibold">{c.totalReportsCount}</span>
-                  </td>
-                  <td>
-                    <span
-                      className={`fixit-badge ${
-                        c.isActive ? 'fixit-badge-charcoal' : 'fixit-badge-muted'
-                      }`}
-                    >
-                      {c.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  {isAdmin && (
-                    <td className="text-end pe-3">
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-charcoal"
-                        onClick={() => openEdit(c)}
-                        title="Edit category"
-                      >
-                        <i className="bi bi-pencil" />
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="card mb-3">
+        <div className="card-body py-2">
+          <div className="row g-2 align-items-center">
+            <div className="col-md-6">
+              <input
+                type="text"
+                className="form-control"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPageNumber(1);
+                }}
+                placeholder="Search category by name, code, or description..."
+              />
+            </div>
+          </div>
         </div>
       </div>
 
-      {modalOpen && (
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon="bi-tags"
+          title="No Categories Found"
+          description="No report categories match your search filter."
+        />
+      ) : (
+        <div className="card">
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead className="table-light">
+                <tr>
+                  <th className="ps-3">Category Name</th>
+                  <th>Code</th>
+                  <th>Default Priority</th>
+                  <th>Target SLA</th>
+                  <th>Reports Logged</th>
+                  <th>Status</th>
+                  {isAdmin && <th className="text-end pe-3">Action</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {pagedCategories.map((c) => (
+                  <tr key={c.id}>
+                    <td className="ps-3">
+                      <div className="fw-semibold">{c.name}</div>
+                      <div className="small text-muted">{c.description}</div>
+                    </td>
+                    <td>
+                      <span className="fixit-badge fixit-badge-neutral">{c.code}</span>
+                    </td>
+                    <td>
+                      <PriorityBadge priority={c.defaultPriority} />
+                    </td>
+                    <td className="small">{c.targetResolutionHours} hours</td>
+                    <td>
+                      <span className="fw-semibold">{c.totalReportsCount}</span>
+                    </td>
+                    <td>
+                      <span
+                        className={`fixit-badge ${
+                          c.isActive ? 'fixit-badge-charcoal' : 'fixit-badge-muted'
+                        }`}
+                      >
+                        {c.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    {isAdmin && (
+                      <td className="text-end pe-3">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-charcoal"
+                          onClick={() => openEdit(c)}
+                          title="Edit category"
+                        >
+                          <i className="bi bi-pencil" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="card-body border-top py-2">
+            <PaginationBar
+              pageNumber={safePage}
+              totalPages={totalPages}
+              totalCount={filtered.length}
+              onPageChange={(p) => setPageNumber(p)}
+            />
+          </div>
+        </div>
+      )}
+
+      {modalOpen && isAdmin && (
         <div className="fixit-modal-backdrop" role="dialog" aria-modal="true">
           <div className="fixit-modal-dialog">
             <div className="card-header d-flex justify-content-between align-items-center">
@@ -261,4 +324,3 @@ export const CategoriesPage: React.FC = () => {
     </div>
   );
 };
-

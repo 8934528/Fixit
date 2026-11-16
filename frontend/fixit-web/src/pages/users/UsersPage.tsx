@@ -40,7 +40,7 @@ export const UsersPage: React.FC = () => {
         role: roleFilter || undefined,
         status: statusFilter,
         pageNumber: page,
-        pageSize: 12,
+        pageSize: 5,
       })
       .then((res) => {
         setData(res);

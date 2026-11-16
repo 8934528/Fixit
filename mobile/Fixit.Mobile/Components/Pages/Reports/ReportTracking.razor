@@ -131,7 +131,7 @@ else
         <div class="card-body">
             @foreach (var h in _report.StatusHistory)
             {
-                <div class="ps-2 mb-3 border-start border-2" style="border-color: #E88B32 !important;">
+                <div class="p-2 mb-2 rounded border" style="background-color: #F7F7F4;">
                     <div class="d-flex justify-content-between small fw-semibold">
                         <span>@h.ToStatus</span>
                         <span class="text-muted">@h.ChangedAtUtc.ToLocalTime().ToString("dd MMM HH:mm")</span>

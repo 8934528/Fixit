@@ -19,7 +19,12 @@
             <label class="form-label small fw-semibold">Password</label>
             <a href="/forgot-password" class="small text-decoration-none">Forgot?</a>
         </div>
-        <input type="password" class="form-control" @bind="_password" />
+        <div class="input-group">
+            <input type="@(_showPassword ? "text" : "password")" class="form-control" @bind="_password" />
+            <button type="button" class="btn btn-outline-secondary bg-light" @onclick="() => _showPassword = !_showPassword" aria-label="@(_showPassword ? "Hide password" : "Show password")" title="@(_showPassword ? "Hide password" : "Show password")">
+                <i class="bi @(_showPassword ? "bi-eye-slash" : "bi-eye")"></i>
+            </button>
+        </div>
     </div>
 
     <button type="button" class="btn btn-orange w-100 mb-3" disabled="@_submitting" @onclick="HandleLogin">
@@ -43,6 +48,7 @@
 @code {
     private string _email = "resident@fixit.co.za";
     private string _password = "Resident@Fixit2026!";
+    private bool _showPassword;
     private bool _submitting;
 
     private async Task HandleLogin()

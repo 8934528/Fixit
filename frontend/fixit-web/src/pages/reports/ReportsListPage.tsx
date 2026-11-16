@@ -20,10 +20,15 @@ import { CreateReportModal } from '../../components/modals/ReportActionModals';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
+const REPORTS_PAGE_SIZE = 5;
+
 export const ReportsListPage: React.FC = () => {
   const { hasRole } = useAuth();
   const { showToast } = useToast();
   const isStaffOrAdmin = hasRole('Administrator', 'MunicipalStaff');
+  const isWorkerOnly = !isStaffOrAdmin && hasRole('MaintenanceWorker');
+  const isResidentOnly = !isStaffOrAdmin && !isWorkerOnly;
+  const canCreateReport = isStaffOrAdmin || isResidentOnly;
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [teams, setTeams] = useState<MaintenanceTeam[]>([]);
@@ -46,10 +51,10 @@ export const ReportsListPage: React.FC = () => {
 
   useEffect(() => {
     categoriesApi.getAll(false).then(setCategories).catch(() => {});
-    if (hasRole('Administrator', 'MunicipalStaff', 'MaintenanceWorker')) {
+    if (isStaffOrAdmin) {
       teamsApi.getAll(false).then(setTeams).catch(() => {});
     }
-  }, []);
+  }, [isStaffOrAdmin]);
 
   const loadReports = (targetPage = pageNumber) => {
     setLoading(true);
@@ -59,14 +64,14 @@ export const ReportsListPage: React.FC = () => {
         status: status || undefined,
         categoryId: categoryId || undefined,
         priority: priority || undefined,
-        assignedTeamId: assignedTeamId || undefined,
+        assignedTeamId: isStaffOrAdmin ? assignedTeamId || undefined : undefined,
         areaOrWard: areaOrWard.trim() || undefined,
         fromDateUtc: fromDate ? new Date(fromDate).toISOString() : undefined,
         toDateUtc: toDate ? new Date(toDate).toISOString() : undefined,
         sortBy,
         sortDescending: sortDesc,
         pageNumber: targetPage,
-        pageSize: 10,
+        pageSize: REPORTS_PAGE_SIZE,
       })
       .then((res) => {
         setData(res);
@@ -116,14 +121,24 @@ export const ReportsListPage: React.FC = () => {
     }
   };
 
+  const pageTitle = isWorkerOnly
+    ? 'Assigned Maintenance Tasks'
+    : isResidentOnly
+    ? 'My Submitted Reports'
+    : 'Community Reports Management';
+
+  const pageSubtitle = isWorkerOnly
+    ? 'View and update field maintenance tasks assigned to you or your maintenance squad.'
+    : isResidentOnly
+    ? 'Track the progress of community infrastructure issues you have reported.'
+    : 'Search, filter, assign, verify, and monitor reported community issues.';
+
   return (
     <div>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
-          <h1 className="mb-1">Community Reports Management</h1>
-          <p className="text-muted small mb-0">
-            Search, filter, assign, verify, and monitor reported community issues.
-          </p>
+          <h1 className="mb-1">{pageTitle}</h1>
+          <p className="text-muted small mb-0">{pageSubtitle}</p>
         </div>
         <div className="d-flex gap-2">
           {isStaffOrAdmin && (
@@ -136,13 +151,15 @@ export const ReportsListPage: React.FC = () => {
               <i className="bi bi-download me-1" /> Export
             </button>
           )}
-          <button
-            type="button"
-            className="btn btn-orange"
-            onClick={() => setCreateOpen(true)}
-          >
-            <i className="bi bi-plus-lg me-1" /> Create
-          </button>
+          {canCreateReport && (
+            <button
+              type="button"
+              className="btn btn-orange"
+              onClick={() => setCreateOpen(true)}
+            >
+              <i className="bi bi-plus-lg me-1" /> Create
+            </button>
+          )}
         </div>
       </div>
 
@@ -150,7 +167,7 @@ export const ReportsListPage: React.FC = () => {
       <div className="card mb-3">
         <form onSubmit={handleSearchSubmit} className="card-body">
           <div className="row g-2">
-            <div className="col-md-4">
+            <div className={isStaffOrAdmin ? 'col-md-4' : 'col-md-6'}>
               <div className="input-group">
                 <span className="input-group-text bg-light">
                   <i className="bi bi-search" />
@@ -171,15 +188,15 @@ export const ReportsListPage: React.FC = () => {
                 onChange={(e) => setStatus(e.target.value as ReportStatus | '')}
               >
                 <option value="">All Statuses</option>
-                <option value="Submitted">Submitted</option>
-                <option value="UnderReview">Under Review</option>
-                <option value="Verified">Verified</option>
+                {!isWorkerOnly && <option value="Submitted">Submitted</option>}
+                {!isWorkerOnly && <option value="UnderReview">Under Review</option>}
+                {!isWorkerOnly && <option value="Verified">Verified</option>}
                 <option value="Assigned">Assigned</option>
                 <option value="InProgress">In Progress</option>
                 <option value="AwaitingInformation">Awaiting Info</option>
                 <option value="Resolved">Resolved</option>
-                <option value="Rejected">Rejected</option>
-                <option value="Duplicate">Duplicate</option>
+                {!isWorkerOnly && <option value="Rejected">Rejected</option>}
+                {!isWorkerOnly && <option value="Duplicate">Duplicate</option>}
                 <option value="Reopened">Reopened</option>
               </select>
             </div>
@@ -210,20 +227,22 @@ export const ReportsListPage: React.FC = () => {
                 <option value="Critical">Critical</option>
               </select>
             </div>
-            <div className="col-sm-6 col-md-2">
-              <select
-                className="form-select"
-                value={assignedTeamId}
-                onChange={(e) => setAssignedTeamId(e.target.value)}
-              >
-                <option value="">All Teams</option>
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {isStaffOrAdmin && (
+              <div className="col-sm-6 col-md-2">
+                <select
+                  className="form-select"
+                  value={assignedTeamId}
+                  onChange={(e) => setAssignedTeamId(e.target.value)}
+                >
+                  <option value="">All Teams</option>
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="col-sm-6 col-md-3">
               <input
@@ -383,13 +402,15 @@ export const ReportsListPage: React.FC = () => {
         </div>
       )}
 
-      <CreateReportModal
-        isOpen={createOpen}
-        categories={categories}
-        onClose={() => setCreateOpen(false)}
-        onCreated={() => loadReports(1)}
-      />
+      {canCreateReport && (
+        <CreateReportModal
+          isOpen={createOpen}
+          categories={categories}
+          canSelectPriority={isStaffOrAdmin}
+          onClose={() => setCreateOpen(false)}
+          onCreated={() => loadReports(1)}
+        />
+      )}
     </div>
   );
 };
-

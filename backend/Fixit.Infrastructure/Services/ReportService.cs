@@ -1105,11 +1105,29 @@ public class ReportService(
         CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
-        var allReports = await db.CommunityReports
+        var isAdminOrStaff = roles.Contains(RoleNames.Administrator) || roles.Contains(RoleNames.MunicipalStaff);
+        var isWorker = roles.Contains(RoleNames.MaintenanceWorker);
+
+        var reportsQuery = db.CommunityReports
             .AsNoTracking()
             .Include(r => r.Category)
             .Include(r => r.AssignedTeam)
-            .ToListAsync(ct);
+            .AsQueryable();
+
+        if (!isAdminOrStaff && isWorker)
+        {
+            var workerTeamIds = await db.MaintenanceTeamMembers
+                .AsNoTracking()
+                .Where(m => m.WorkerId == currentUserId && m.IsActive)
+                .Select(m => m.TeamId)
+                .ToListAsync(ct);
+
+            reportsQuery = reportsQuery.Where(r =>
+                r.AssignedWorkerId == currentUserId ||
+                (r.AssignedTeamId.HasValue && workerTeamIds.Contains(r.AssignedTeamId.Value)));
+        }
+
+        var allReports = await reportsQuery.ToListAsync(ct);
 
         var totalReports = allReports.Count;
         var newReports = allReports.Count(r => r.Status == ReportStatus.Submitted);

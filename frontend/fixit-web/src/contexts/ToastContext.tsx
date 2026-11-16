@@ -46,10 +46,6 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             aria-atomic="true"
             style={{
               minWidth: '300px',
-              borderLeft:
-                t.variant === 'error'
-                  ? '4px solid #252B2B'
-                  : '4px solid #E88B32',
             }}
           >
             <div className="toast-header bg-white border-bottom">

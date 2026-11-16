@@ -126,4 +126,4 @@ Fixit saves a read-only `AuditLogs` record for:
 - User creation, activation, deactivation, and role updates.
 - Team and category changes.
 
-Each log stores the user ID, action, item name, item ID, time, IP address, and summary. Users cannot edit or delete audit logs.
+Each log stores the user ID, user email, role, action, item name, time, and summary. IP addresses are not audited, and users cannot edit or delete audit logs.

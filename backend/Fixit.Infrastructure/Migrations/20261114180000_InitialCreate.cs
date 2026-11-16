@@ -220,8 +220,7 @@ public partial class InitialCreate : Migration
                 InProgressAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                 ResolvedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                 DueAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                UpdatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+                UpdatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
             {

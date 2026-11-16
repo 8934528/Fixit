@@ -62,7 +62,16 @@ public class TeamsController(ITeamService teamService) : ControllerBase
         [FromQuery] bool includeInactive = false,
         CancellationToken ct = default)
     {
-        var list = await teamService.GetTeamsAsync(includeInactive, ct);
+        var roles = this.GetCurrentUserRoles();
+        var isAdminOrStaff = roles.Contains(RoleNames.Administrator) || roles.Contains(RoleNames.MunicipalStaff);
+        var list = await teamService.GetTeamsAsync(isAdminOrStaff && includeInactive, ct);
+
+        if (!isAdminOrStaff && roles.Contains(RoleNames.MaintenanceWorker))
+        {
+            var workerId = this.GetCurrentUserId();
+            list = list.Where(t => t.Members.Any(m => m.WorkerId == workerId)).ToList();
+        }
+
         return Ok(ApiResponse<IReadOnlyList<MaintenanceTeamDto>>.Ok(list));
     }
 

@@ -18,6 +18,11 @@ public static class DatabaseSeeder
     {
         await db.Database.MigrateAsync(ct);
 
+        // Ensure IP addresses are never stored on audit logs
+        await db.AuditLogs
+            .Where(a => a.IpAddress != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(a => a.IpAddress, (string?)null), ct);
+
         // 1. Seed Roles
         var existingRoles = await db.Roles.ToListAsync(ct);
         var roleDefinitions = new (string Name, string Description)[]
@@ -58,17 +63,25 @@ public static class DatabaseSeeder
             await db.SaveChangesAsync(ct);
         }
 
-        // 3. Seed Initial Users, Teams, and Sample Reports if no users exist yet
-        if (!await db.Users.AnyAsync(ct))
-        {
-            var rolesByName = await db.Roles.ToDictionaryAsync(r => r.Name, ct);
+        // 3. Ensure Initial Demo Users (Admin, Staff, Workers, Residents) always exist and are active
+        var rolesByName = await db.Roles.ToDictionaryAsync(r => r.Name, ct);
 
-            User CreateSeededUser(string fullName, string email, string phone, string areaOrDept, string roleName, string password)
+        async Task<User> EnsureSeededUserAsync(string fullName, string email, string phone, string areaOrDept, string roleName, string password)
+        {
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            var existingUser = await db.Users
+                .Include(u => u.UserRoles)
+                .Include(u => u.NotificationPreference)
+                .FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail, ct);
+
+            var targetRole = rolesByName[roleName];
+
+            if (existingUser is null)
             {
                 var u = new User
                 {
                     FullName = fullName,
-                    Email = email,
+                    Email = normalizedEmail,
                     PhoneNumber = phone,
                     ResidentialArea = roleName == RoleNames.Resident ? areaOrDept : "Central District",
                     Department = roleName != RoleNames.Resident ? areaOrDept : null,
@@ -77,21 +90,38 @@ public static class DatabaseSeeder
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-30),
                     UpdatedAtUtc = DateTime.UtcNow
                 };
-                u.UserRoles.Add(new UserRole { User = u, Role = rolesByName[roleName] });
+                u.UserRoles.Add(new UserRole { User = u, Role = targetRole });
                 u.NotificationPreference = new NotificationPreference { User = u };
+                db.Users.Add(u);
                 return u;
             }
 
-            var admin = CreateSeededUser("Sipho Ndlovu", "admin@fixit.gov.za", "+27 11 555 0100", "Municipal ICT & Operations", RoleNames.Administrator, "Admin@Fixit2026!");
-            var staff = CreateSeededUser("Lerato Mokoena", "staff@fixit.gov.za", "+27 11 555 0101", "Civil Engineering Dispatch", RoleNames.MunicipalStaff, "Staff@Fixit2026!");
-            var worker1 = CreateSeededUser("Thabo Dlamini", "worker@fixit.gov.za", "+27 82 555 0144", "Roads & Stormwater Unit", RoleNames.MaintenanceWorker, "Worker@Fixit2026!");
-            var worker2 = CreateSeededUser("Zanele Khumalo", "zanele.worker@fixit.gov.za", "+27 83 555 0188", "Water & Electrical Rapid Response", RoleNames.MaintenanceWorker, "Worker@Fixit2026!");
-            var resident1 = CreateSeededUser("Mihlali Mabaso", "resident@fixit.co.za", "+27 72 555 0199", "Ward 12 - Rosebank", RoleNames.Resident, "Resident@Fixit2026!");
-            var resident2 = CreateSeededUser("Naledi Sithole", "naledi@fixit.co.za", "+27 76 555 0211", "Ward 8 - Braamfontein", RoleNames.Resident, "Resident@Fixit2026!");
+            existingUser.Status = AccountStatus.Active;
+            existingUser.FailedLoginAttempts = 0;
+            existingUser.LockoutEndUtc = null;
+            if (!passwordHasher.VerifyPassword(password, existingUser.PasswordHash))
+            {
+                existingUser.PasswordHash = passwordHasher.HashPassword(password);
+            }
+            if (!existingUser.UserRoles.Any(ur => ur.RoleId == targetRole.Id))
+            {
+                existingUser.UserRoles.Add(new UserRole { UserId = existingUser.Id, RoleId = targetRole.Id, Role = targetRole });
+            }
+            existingUser.NotificationPreference ??= new NotificationPreference { User = existingUser };
+            return existingUser;
+        }
 
-            db.Users.AddRange(admin, staff, worker1, worker2, resident1, resident2);
-            await db.SaveChangesAsync(ct);
+        var admin = await EnsureSeededUserAsync("Sipho Ndlovu", "admin@fixit.gov.za", "+27 11 555 0100", "Municipal ICT & Operations", RoleNames.Administrator, "Admin@Fixit2026!");
+        var staff = await EnsureSeededUserAsync("Lerato Mokoena", "staff@fixit.gov.za", "+27 11 555 0101", "Civil Engineering Dispatch", RoleNames.MunicipalStaff, "Staff@Fixit2026!");
+        var worker1 = await EnsureSeededUserAsync("Thabo Dlamini", "worker@fixit.gov.za", "+27 82 555 0144", "Roads & Stormwater Unit", RoleNames.MaintenanceWorker, "Worker@Fixit2026!");
+        var worker2 = await EnsureSeededUserAsync("Zanele Khumalo", "zanele.worker@fixit.gov.za", "+27 83 555 0188", "Water & Electrical Rapid Response", RoleNames.MaintenanceWorker, "Worker@Fixit2026!");
+        var resident1 = await EnsureSeededUserAsync("Mihlali Mabaso", "resident@fixit.co.za", "+27 72 555 0199", "Ward 12 - Rosebank", RoleNames.Resident, "Resident@Fixit2026!");
+        var resident2 = await EnsureSeededUserAsync("Naledi Sithole", "naledi@fixit.co.za", "+27 76 555 0211", "Ward 8 - Braamfontein", RoleNames.Resident, "Resident@Fixit2026!");
 
+        await db.SaveChangesAsync(ct);
+
+        if (!await db.MaintenanceTeams.AnyAsync(ct) && !await db.CommunityReports.AnyAsync(ct))
+        {
             var roadsTeam = new MaintenanceTeam
             {
                 Name = "Civil Roads & Drainage Alpha",
@@ -360,7 +390,7 @@ public static class DatabaseSeeder
                 EntityName = "System",
                 EntityId = "INIT",
                 ChangeSummary = "Initial roles, categories, maintenance teams, and sample community reports seeded.",
-                IpAddress = "127.0.0.1",
+                IpAddress = null,
                 TimestampUtc = now
             });
 

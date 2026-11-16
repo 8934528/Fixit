@@ -22,7 +22,7 @@ public class NotificationsController(INotificationService notificationService) :
     }
 
     [HttpGet("admin")]
-    [Authorize(Policy = "StaffOrAdmin")]
+    [Authorize(Policy = "AdminOnly")]
     public async Task<ActionResult<ApiResponse<PagedResult<NotificationDto>>>> GetAllNotifications(
         [FromQuery] NotificationDeliveryStatus? status = null,
         [FromQuery] int pageNumber = 1,
@@ -48,7 +48,7 @@ public class NotificationsController(INotificationService notificationService) :
     }
 
     [HttpPost("{id:guid}/retry")]
-    [Authorize(Policy = "StaffOrAdmin")]
+    [Authorize(Policy = "AdminOnly")]
     public async Task<ActionResult<ApiResponse<NotificationDto>>> RetryNotification(Guid id, CancellationToken ct)
     {
         var updated = await notificationService.RetryNotificationAsync(

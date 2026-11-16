@@ -1,4 +1,4 @@
-# Fixit — Community Issue Reporting and Management System
+# Fixit
 
 ## Technology Stack Badges
 
@@ -23,7 +23,7 @@
 
 ## Project Description
 
-Fixit is a platform for reporting and fixing community issues. Residents use a mobile app to report broken public infrastructure. Municipal staff and workers use a web portal to review, assign, track, and fix these issues.
+Platform for reporting and fixing community issues. Residents use a mobile app to report broken public infrastructure. Municipal staff and workers use a web portal to review, assign, track, and fix these issues.
 
 ---
 
@@ -50,7 +50,7 @@ Fixit connects residents and municipal teams in one system:
 - **Interactive Map:** Displays report pins on an OpenStreetMap view with filters by status, priority, and area.
 - **Team Dispatch:** Staff assign reports to teams and workers. Workers update progress, report obstacles, and upload completion photos.
 - **Offline Drafts:** Residents can save reports on their phone when offline and send them later.
-- **Notifications and Audit Logs:** Sends status alerts to users and records every system action in an audit log.
+- **Notifications and Audit Logs:** Sends status alerts to users and records every system action in an administrator-only audit log.
 
 ---
 
@@ -74,146 +74,18 @@ Fixit connects residents and municipal teams in one system:
 
 ---
 
-## Project Architecture
+## Documentation & How-To Guides
 
-The backend uses Clean Architecture. Each project has a clear job:
+Use the links below to find detailed guides on how the system is structured, how to set up and run each application, and how authentication and security work:
 
-- `Fixit.Domain`: Core database models, enums, and status rules.
-- `Fixit.Shared`: Common API response models, role names, and file upload limits.
-- `Fixit.Applications`: Data transfer objects (DTOs), custom errors, and service interfaces.
-- `Fixit.Infrastructure`: Database context, migrations, seed data, password hashing, JWT tokens, file storage, and services.
-- `Fixit.API`: API controllers, `.env` loader, error middleware, CORS, rate limiting, and Swagger setup.
-
-See [docs/system_architecture.md](docs/system_architecture.md) for the full diagram.
-
----
-
-## Prerequisites
-
-- **.NET SDK:** .NET 10.0 SDK (with the `.NET MAUI` workload for the mobile app).
-- **Node.js:** Version 20 or newer with npm.
-- **Database:** PostgreSQL 16 or newer.
-- **Docker:** Docker Desktop (optional).
-
----
-
-## Environment Configuration
-
-Copy `.env.example` to `.env` in the root folder. Fill in your settings:
-
-```env
-# Database Configuration
-DB_HOST=localhost
-DB_PORT=5432
-DB_DATABASE=fixit_db
-DB_USERNAME=postgres
-DB_PASSWORD=YOUR_STRONG_POSTGRES_PASSWORD
-
-# JWT Authentication
-JWT_KEY=YOUR_32_BYTE_MINIMUM_CRYPTOGRAPHIC_SECRET_KEY
-JWT_ISSUER=Fixit.API
-JWT_AUDIENCE=Fixit.Clients
-```
-
-The API checks these values on startup. It stops with a clear message if any secret is missing.
-
----
-
-## Database Setup
-
-- Make sure PostgreSQL is running on the host and port in your `.env` file.
-- Start `Fixit.API`. It creates the database, runs migrations, and adds starter roles, categories, teams, and demo users.
-- You can also run migrations manually:
-
-```powershell
-dotnet ef database update --project backend/Fixit.Infrastructure --startup-project backend/Fixit.API
-```
-
----
-
-## Backend Setup
-
-```powershell
-cd backend/Fixit.API
-dotnet run
-```
-
-The API starts at `http://localhost:5080`.
-
----
-
-## Web Frontend Setup
-
-```powershell
-cd frontend/fixit-web
-npm install
-npm run dev
-```
-
-The web app opens at `http://localhost:5173`. It connects to the API at `http://localhost:5080/api`.
-
----
-
-## Mobile Application Setup
-
-- Open `Fixit.slnx` in Visual Studio 2026.
-- Set `Fixit.Mobile` as the startup project.
-- Choose Windows or Android and run the app, or build from the terminal:
-
-```powershell
-dotnet build mobile/Fixit.Mobile/Fixit.Mobile.csproj -f net10.0-windows10.0.19041.0
-```
-
----
-
-## Docker Setup
-
-You can run PostgreSQL, the API, and the web portal together using Docker:
-
-```powershell
-docker compose up --build -d
-```
-
-- **PostgreSQL:** `localhost:5432`
-- **Backend API & Swagger:** `http://localhost:5080/swagger`
-- **Web App:** `http://localhost:5173`
-
----
-
-## API Documentation
-
-Start `Fixit.API` and open these links in your browser:
-
-- **Swagger UI:** `http://localhost:5080/swagger`
-- **OpenAPI JSON:** `http://localhost:5080/openapi/v1.json`
-
----
-
-## Authentication Overview
-
-- **Passwords:** Hashed with PBKDF2-SHA512 and a unique salt per user.
-- **Tokens:** Uses 30-minute JWT access tokens and refresh tokens stored in the database.
-- **Demo Accounts:**
-  - **Administrator:** `admin@fixit.gov.za` / `Admin@Fixit2026!`
-  - **Municipal Staff:** `staff@fixit.gov.za` / `Staff@Fixit2026!`
-  - **Maintenance Worker:** `worker@fixit.gov.za` / `Worker@Fixit2026!`
-  - **Resident:** `resident@fixit.co.za` / `Resident@Fixit2026!`
-
----
-
-## Security Information
-
-- **Server Checks:** The server checks user roles, report ownership, and status rules on every request.
-- **Safe Photo Uploads:** Only `JPEG`, `PNG`, and `WEBP` images up to 5 MB are allowed. Files are renamed with GUIDs and stored outside the public web folder.
-- **API Protection:** Includes rate limiting, account lockouts after 5 failed logins, strict CORS rules, and security headers.
-
----
-
-## Policy Documentation References
-
-- **Data Protection Policy:** [policies/data_protection.md](policies/data_protection.md)
-- **Access & Incident Policy:** [policies/access_incident.md](policies/access_incident.md)
-- **System Architecture Guide:** [docs/system_architecture.md](docs/system_architecture.md)
+| What You Want to Find or Do | Guide Link |
+| :--- | :--- |
+| **Understand the Clean Architecture layers (`Domain`, `Shared`, `Applications`, `Infrastructure`, `API`)** | [docs/project_architecture.md](docs/project_architecture.md) |
+| **View the full system architecture diagram and report status workflow** | [docs/system_architecture.md](docs/system_architecture.md) |
+| **Install prerequisites, configure `.env`, and set up PostgreSQL, Backend, Web, Mobile, or Docker** | [docs/setup_guide.md](docs/setup_guide.md) |
+| **Open Swagger API docs, find Demo Account credentials, or review Authentication & Security rules** | [docs/api_and_security.md](docs/api_and_security.md) |
+| **Read the POPIA Data Protection & Privacy Policy** | [policies/data_protection.md](policies/data_protection.md) |
+| **Read the Access Control & Security Incident Policy** | [policies/access_incident.md](policies/access_incident.md) |
 
 ---
 

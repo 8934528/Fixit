@@ -13,7 +13,7 @@ export const HorizontalBarChart: React.FC<{
     <div className="card h-100">
       <div className="card-header d-flex align-items-center gap-2">
         <i className={`bi ${icon}`} style={{ color: '#E88B32' }} />
-        <span>{title}</span>
+        <span className="small fw-semibold">{title}</span>
       </div>
       <div className="card-body">
         {items.length === 0 ? (
@@ -25,7 +25,7 @@ export const HorizontalBarChart: React.FC<{
               return (
                 <div key={item.label}>
                   <div className="d-flex justify-content-between small mb-1">
-                    <span className="fw-medium">{item.label}</span>
+                    <span className="fw-medium text-truncate me-2">{item.label}</span>
                     <span className="fw-semibold">{item.count}</span>
                   </div>
                   <div className="fixit-bar-track">
@@ -56,12 +56,12 @@ export const TimeSeriesComparisonChart: React.FC<{
 
   return (
     <div className="card h-100">
-      <div className="card-header d-flex align-items-center justify-content-between">
-        <div className="d-flex align-items-center gap-2">
-          <i className="bi bi-bar-chart-line" style={{ color: '#E88B32' }} />
-          <span>Reports Submitted vs Resolved Over Time</span>
-        </div>
-        <div className="d-flex align-items-center gap-3 small">
+      <div className="card-header d-flex align-items-center gap-2">
+        <i className="bi bi-bar-chart-line" style={{ color: '#E88B32' }} />
+        <span className="small fw-semibold">Reports Submitted vs Resolved Over Time</span>
+      </div>
+      <div className="card-body d-flex flex-column justify-content-between">
+        <div className="d-flex align-items-center gap-3 small mb-2">
           <span className="d-inline-flex align-items-center gap-1">
             <span
               style={{
@@ -87,42 +87,43 @@ export const TimeSeriesComparisonChart: React.FC<{
             Resolved
           </span>
         </div>
-      </div>
-      <div className="card-body">
-        <div className="row g-2 align-items-end" style={{ minHeight: '190px' }}>
+
+        <div className="row g-1 align-items-end" style={{ minHeight: '170px' }}>
           {submitted.map((point, idx) => {
             const resCount = resolved[idx]?.count ?? 0;
-            const subHeight = Math.max(8, Math.round((point.count / maxVal) * 140));
-            const resHeight = Math.max(8, Math.round((resCount / maxVal) * 140));
+            const subHeight = Math.max(8, Math.round((point.count / maxVal) * 120));
+            const resHeight = Math.max(8, Math.round((resCount / maxVal) * 120));
 
             return (
               <div key={point.period} className="col text-center">
                 <div
                   className="d-flex align-items-end justify-content-center gap-1"
-                  style={{ height: '150px' }}
+                  style={{ height: '130px' }}
                 >
                   <div
                     title={`Submitted: ${point.count}`}
                     style={{
-                      width: '18px',
+                      width: '10px',
                       height: `${subHeight}px`,
                       backgroundColor: '#E88B32',
-                      borderRadius: '4px 4px 0 0',
+                      borderRadius: '3px 3px 0 0',
                     }}
                   />
                   <div
                     title={`Resolved: ${resCount}`}
                     style={{
-                      width: '18px',
+                      width: '10px',
                       height: `${resHeight}px`,
                       backgroundColor: '#252B2B',
-                      borderRadius: '4px 4px 0 0',
+                      borderRadius: '3px 3px 0 0',
                     }}
                   />
                 </div>
-                <div className="small text-muted mt-2">{point.period}</div>
-                <div className="small fw-semibold">
-                  {point.count} / {resCount}
+                <div className="text-muted mt-1" style={{ fontSize: '0.7rem' }}>
+                  {point.period.split(' ')[0]}
+                </div>
+                <div className="fw-semibold" style={{ fontSize: '0.72rem' }}>
+                  {point.count}/{resCount}
                 </div>
               </div>
             );
@@ -171,4 +172,3 @@ export const TeamPerformanceTable: React.FC<{ teams: TeamPerformance[] }> = ({ t
     </div>
   </div>
 );
-

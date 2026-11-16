@@ -11,6 +11,7 @@ export const LoginPage: React.FC = () => {
 
   const [email, setEmail] = useState('admin@fixit.gov.za');
   const [password, setPassword] = useState('Admin@Fixit2026!');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -86,12 +87,21 @@ export const LoginPage: React.FC = () => {
                   <i className="bi bi-lock" />
                 </span>
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   className="form-control"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary bg-light"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
+                </button>
               </div>
             </div>
 
@@ -161,6 +171,7 @@ export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [resetTokenHint, setResetTokenHint] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -240,14 +251,25 @@ export const ForgotPasswordPage: React.FC = () => {
               </div>
               <div className="mb-3">
                 <label className="form-label fw-medium">New Password</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
+                <div className="input-group">
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    className="form-control"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary bg-light"
+                    onClick={() => setShowNewPassword((prev) => !prev)}
+                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                    title={showNewPassword ? 'Hide password' : 'Show password'}
+                  >
+                    <i className={`bi ${showNewPassword ? 'bi-eye-slash' : 'bi-eye'}`} />
+                  </button>
+                </div>
               </div>
               <button type="submit" className="btn btn-orange w-100" disabled={loading}>
                 {loading ? 'Updating...' : 'Reset'}

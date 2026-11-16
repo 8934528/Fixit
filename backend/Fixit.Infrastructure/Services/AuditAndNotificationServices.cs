@@ -31,7 +31,7 @@ public class AuditService(FixitDbContext db) : IAuditService
             EntityName = entityName,
             EntityId = entityId,
             ChangeSummary = changeSummary.Length > 2000 ? changeSummary[..2000] : changeSummary,
-            IpAddress = ipAddress,
+            IpAddress = null,
             TimestampUtc = DateTime.UtcNow
         };
 
@@ -80,7 +80,7 @@ public class AuditService(FixitDbContext db) : IAuditService
                 a.EntityName,
                 a.EntityId,
                 a.ChangeSummary,
-                a.IpAddress,
+                null,
                 a.TimestampUtc))
             .ToListAsync(ct);
 

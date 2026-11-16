@@ -1,20 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { teamsApi, usersApi } from '../../services/api';
 import type { MaintenanceTeam, UserProfile } from '../../types/models';
-import { LoadingState } from '../../components/common/CommonUi';
+import { EmptyState, LoadingState, PaginationBar } from '../../components/common/CommonUi';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
+const TEAMS_PAGE_SIZE = 4;
+
 export const TeamsPage: React.FC = () => {
-  const { hasRole } = useAuth();
+  const { user, hasRole } = useAuth();
   const { showToast } = useToast();
   const isAdmin = hasRole('Administrator');
   const isStaffOrAdmin = hasRole('Administrator', 'MunicipalStaff');
+  const isWorkerOnly = !isStaffOrAdmin && hasRole('MaintenanceWorker');
 
   const [teams, setTeams] = useState<MaintenanceTeam[]>([]);
   const [workers, setWorkers] = useState<UserProfile[]>([]);
   const [supervisors, setSupervisors] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pageNumber, setPageNumber] = useState(1);
 
   // Create/Edit Team Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -35,8 +39,14 @@ export const TeamsPage: React.FC = () => {
   const loadData = () => {
     setLoading(true);
     teamsApi
-      .getAll(true)
-      .then(setTeams)
+      .getAll(isAdmin)
+      .then((list) => {
+        if (isWorkerOnly && user) {
+          setTeams(list.filter((t) => t.members.some((m) => m.workerId === user.id)));
+        } else {
+          setTeams(list);
+        }
+      })
       .catch((err) =>
         showToast('Error', err instanceof Error ? err.message : 'Failed to load teams', 'error')
       )
@@ -56,7 +66,7 @@ export const TeamsPage: React.FC = () => {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [isWorkerOnly, user?.id]);
 
   const openCreateModal = () => {
     setEditingTeam(null);
@@ -135,13 +145,24 @@ export const TeamsPage: React.FC = () => {
     return <LoadingState message="Loading maintenance teams..." />;
   }
 
+  const totalPages = Math.max(1, Math.ceil(teams.length / TEAMS_PAGE_SIZE));
+  const safePage = Math.min(pageNumber, totalPages);
+  const pagedTeams = teams.slice(
+    (safePage - 1) * TEAMS_PAGE_SIZE,
+    safePage * TEAMS_PAGE_SIZE
+  );
+
   return (
     <div>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
-          <h1 className="mb-1">Maintenance Team Management</h1>
+          <h1 className="mb-1">
+            {isWorkerOnly ? 'My Maintenance Team' : 'Maintenance Team Management'}
+          </h1>
           <p className="text-muted small mb-0">
-            Organise field maintenance squads, supervisors, technicians, and workload distribution.
+            {isWorkerOnly
+              ? 'View your assigned maintenance squad, supervisor, coverage ward, and fellow team members.'
+              : 'Organise field maintenance squads, supervisors, technicians, and workload distribution.'}
           </p>
         </div>
         {isAdmin && (
@@ -151,109 +172,135 @@ export const TeamsPage: React.FC = () => {
         )}
       </div>
 
-      <div className="row g-3">
-        {teams.map((t) => (
-          <div key={t.id} className="col-lg-6">
-            <div className="card h-100">
-              <div className="card-header d-flex align-items-center justify-content-between">
-                <div>
-                  <span className="fw-bold me-2">{t.name}</span>
-                  <span className="fixit-badge fixit-badge-neutral">{t.code}</span>
-                </div>
-                <div className="d-flex gap-1">
-                  {isStaffOrAdmin && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-charcoal"
-                      onClick={() => {
-                        setMemberModalTeam(t);
-                        setSelectedWorkerId(workers[0]?.id || '');
-                      }}
-                      title="Add worker to team"
-                    >
-                      <i className="bi bi-person-plus" />
-                    </button>
-                  )}
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-charcoal"
-                      onClick={() => openEditModal(t)}
-                      title="Edit team"
-                    >
-                      <i className="bi bi-pencil" />
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="card-body">
-                <p className="small text-muted mb-2">{t.description}</p>
-                <div className="row g-2 small mb-3">
-                  <div className="col-sm-6">
-                    <span className="text-muted">Department:</span>{' '}
-                    <span className="fw-medium">{t.department}</span>
-                  </div>
-                  <div className="col-sm-6">
-                    <span className="text-muted">Supervisor:</span>{' '}
-                    <span className="fw-medium">{t.supervisorName || 'Unassigned'}</span>
-                  </div>
-                  <div className="col-sm-6">
-                    <span className="text-muted">Coverage Area:</span>{' '}
-                    <span className="fw-medium">{t.coverageArea || 'All Wards'}</span>
-                  </div>
-                  <div className="col-sm-6">
-                    <span className="text-muted">Workload:</span>{' '}
-                    <span className="fixit-badge fixit-badge-soft-orange me-1">
-                      {t.activeReportCount} Active
-                    </span>
-                    <span className="fixit-badge fixit-badge-charcoal">
-                      {t.resolvedReportCount} Resolved
-                    </span>
-                  </div>
-                </div>
-
-                <div className="border-top pt-2">
-                  <div className="small fw-semibold mb-2">
-                    Team Members ({t.members.length})
-                  </div>
-                  {t.members.length === 0 ? (
-                    <div className="small text-muted">No technicians assigned yet.</div>
-                  ) : (
-                    <div className="list-group list-group-flush">
-                      {t.members.map((m) => (
-                        <div
-                          key={m.id}
-                          className="list-group-item px-0 py-2 d-flex align-items-center justify-content-between"
-                        >
-                          <div>
-                            <div className="small fw-semibold">{m.workerName}</div>
-                            <div className="small text-muted">
-                              {m.roleInTeam} • {m.workerEmail}
-                            </div>
-                          </div>
-                          {isStaffOrAdmin && (
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-charcoal"
-                              onClick={() => handleRemoveMember(t.id, m.workerId)}
-                              title="Remove worker from team"
-                            >
-                              <i className="bi bi-person-dash" />
-                            </button>
-                          )}
-                        </div>
-                      ))}
+      {teams.length === 0 ? (
+        <EmptyState
+          icon="bi-people"
+          title="No Teams Found"
+          description={
+            isWorkerOnly
+              ? 'You are not currently assigned to an active maintenance team.'
+              : 'No maintenance teams have been configured yet.'
+          }
+        />
+      ) : (
+        <>
+          <div className="row g-3">
+            {pagedTeams.map((t) => (
+              <div key={t.id} className="col-lg-6">
+                <div className="card h-100">
+                  <div className="card-header d-flex align-items-center justify-content-between">
+                    <div>
+                      <span className="fw-bold me-2">{t.name}</span>
+                      <span className="fixit-badge fixit-badge-neutral">{t.code}</span>
                     </div>
-                  )}
+                    <div className="d-flex gap-1">
+                      {isStaffOrAdmin && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-charcoal"
+                          onClick={() => {
+                            setMemberModalTeam(t);
+                            setSelectedWorkerId(workers[0]?.id || '');
+                          }}
+                          title="Add worker to team"
+                        >
+                          <i className="bi bi-person-plus" />
+                        </button>
+                      )}
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-charcoal"
+                          onClick={() => openEditModal(t)}
+                          title="Edit team"
+                        >
+                          <i className="bi bi-pencil" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="card-body">
+                    <p className="small text-muted mb-2">{t.description}</p>
+                    <div className="row g-2 small mb-3">
+                      <div className="col-sm-6">
+                        <span className="text-muted">Department:</span>{' '}
+                        <span className="fw-medium">{t.department}</span>
+                      </div>
+                      <div className="col-sm-6">
+                        <span className="text-muted">Supervisor:</span>{' '}
+                        <span className="fw-medium">{t.supervisorName || 'Unassigned'}</span>
+                      </div>
+                      <div className="col-sm-6">
+                        <span className="text-muted">Coverage Area:</span>{' '}
+                        <span className="fw-medium">{t.coverageArea || 'All Wards'}</span>
+                      </div>
+                      <div className="col-sm-6">
+                        <span className="text-muted">Workload:</span>{' '}
+                        <span className="fixit-badge fixit-badge-soft-orange me-1">
+                          {t.activeReportCount} Active
+                        </span>
+                        <span className="fixit-badge fixit-badge-charcoal">
+                          {t.resolvedReportCount} Resolved
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="border-top pt-2">
+                      <div className="small fw-semibold mb-2">
+                        Team Members ({t.members.length})
+                      </div>
+                      {t.members.length === 0 ? (
+                        <div className="small text-muted">No technicians assigned yet.</div>
+                      ) : (
+                        <div className="list-group list-group-flush">
+                          {t.members.map((m) => (
+                            <div
+                              key={m.id}
+                              className="list-group-item px-0 py-2 d-flex align-items-center justify-content-between"
+                            >
+                              <div>
+                                <div className="small fw-semibold">{m.workerName}</div>
+                                <div className="small text-muted">
+                                  {m.roleInTeam}
+                                  {isStaffOrAdmin ? ` • ${m.workerEmail}` : ''}
+                                </div>
+                              </div>
+                              {isStaffOrAdmin && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-charcoal"
+                                  onClick={() => handleRemoveMember(t.id, m.workerId)}
+                                  title="Remove worker from team"
+                                >
+                                  <i className="bi bi-person-dash" />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
+            ))}
+          </div>
+
+          <div className="card mt-3">
+            <div className="card-body py-2">
+              <PaginationBar
+                pageNumber={safePage}
+                totalPages={totalPages}
+                totalCount={teams.length}
+                onPageChange={(p) => setPageNumber(p)}
+              />
             </div>
           </div>
-        ))}
-      </div>
+        </>
+      )}
 
       {/* Create/Edit Team Modal */}
-      {modalOpen && (
+      {modalOpen && isAdmin && (
         <div className="fixit-modal-backdrop" role="dialog" aria-modal="true">
           <div className="fixit-modal-dialog">
             <div className="card-header d-flex justify-content-between align-items-center">
@@ -347,7 +394,7 @@ export const TeamsPage: React.FC = () => {
       )}
 
       {/* Add Member Modal */}
-      {memberModalTeam && (
+      {memberModalTeam && isStaffOrAdmin && (
         <div className="fixit-modal-backdrop" role="dialog" aria-modal="true">
           <div className="fixit-modal-dialog" style={{ maxWidth: '460px' }}>
             <div className="card-header d-flex justify-content-between align-items-center">
@@ -404,4 +451,3 @@ export const TeamsPage: React.FC = () => {
     </div>
   );
 };
-

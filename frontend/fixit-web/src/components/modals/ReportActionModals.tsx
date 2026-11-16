@@ -341,9 +341,10 @@ export const UpdateStatusModal: React.FC<{
 export const CreateReportModal: React.FC<{
   isOpen: boolean;
   categories: Category[];
+  canSelectPriority?: boolean;
   onClose: () => void;
   onCreated: () => void;
-}> = ({ isOpen, categories, onClose, onCreated }) => {
+}> = ({ isOpen, categories, canSelectPriority = true, onClose, onCreated }) => {
   const { showToast } = useToast();
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
@@ -427,7 +428,7 @@ export const CreateReportModal: React.FC<{
           </div>
 
           <div className="row g-3 mb-3">
-            <div className="col-md-7">
+            <div className={canSelectPriority ? 'col-md-7' : 'col-12'}>
               <label className="form-label fw-medium">Category</label>
               <select
                 className="form-select"
@@ -442,19 +443,21 @@ export const CreateReportModal: React.FC<{
                 ))}
               </select>
             </div>
-            <div className="col-md-5">
-              <label className="form-label fw-medium">Priority</label>
-              <select
-                className="form-select"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as ReportPriority)}
-              >
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-                <option value="Critical">Critical</option>
-              </select>
-            </div>
+            {canSelectPriority && (
+              <div className="col-md-5">
+                <label className="form-label fw-medium">Priority</label>
+                <select
+                  className="form-select"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as ReportPriority)}
+                >
+                  <option value="Low">Low</option>
+                  <option value="Medium">Medium</option>
+                  <option value="High">High</option>
+                  <option value="Critical">Critical</option>
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="mb-3">

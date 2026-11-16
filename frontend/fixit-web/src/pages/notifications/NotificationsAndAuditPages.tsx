@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { auditApi, notificationsApi } from '../../services/api';
 import type {
   AuditLogItem,
@@ -11,13 +11,37 @@ import { EmptyState, LoadingState, PaginationBar } from '../../components/common
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
+const MY_NOTIFICATIONS_PAGE_SIZE = 5;
+const ADMIN_DELIVERY_PAGE_SIZE = 8;
+const AUDIT_LOG_PAGE_SIZE = 8;
+
+function formatAuditAction(action: string): string {
+  return action.replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+
+function formatAuditResource(entityName: string): string {
+  switch (entityName) {
+    case 'CommunityReport':
+      return 'Report';
+    case 'ReportCategory':
+      return 'Category';
+    case 'MaintenanceTeam':
+      return 'Team';
+    case 'User':
+      return 'User Account';
+    default:
+      return entityName;
+  }
+}
+
 export const NotificationsPage: React.FC = () => {
   const { hasRole } = useAuth();
   const { showToast } = useToast();
-  const isStaffOrAdmin = hasRole('Administrator', 'MunicipalStaff');
+  const isAdmin = hasRole('Administrator');
 
   const [tab, setTab] = useState<'my' | 'admin'>('my');
   const [myItems, setMyItems] = useState<NotificationItem[]>([]);
+  const [myPage, setMyPage] = useState(1);
   const [adminData, setAdminData] = useState<PagedResult<NotificationItem> | null>(null);
   const [statusFilter, setStatusFilter] = useState<NotificationDeliveryStatus | ''>('');
   const [loading, setLoading] = useState(true);
@@ -26,7 +50,10 @@ export const NotificationsPage: React.FC = () => {
     setLoading(true);
     notificationsApi
       .getMy(false)
-      .then(setMyItems)
+      .then((list) => {
+        setMyItems(list);
+        setMyPage(1);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   };
@@ -34,16 +61,16 @@ export const NotificationsPage: React.FC = () => {
   const loadAdmin = (page = 1) => {
     setLoading(true);
     notificationsApi
-      .getAdminList(statusFilter, page, 15)
+      .getAdminList(statusFilter, page, ADMIN_DELIVERY_PAGE_SIZE)
       .then(setAdminData)
       .catch(() => {})
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
-    if (tab === 'my') loadMy();
+    if (tab === 'my' || !isAdmin) loadMy();
     else loadAdmin(1);
-  }, [tab, statusFilter]);
+  }, [tab, statusFilter, isAdmin]);
 
   const handleMarkRead = async (id: string) => {
     await notificationsApi.markRead(id);
@@ -66,13 +93,24 @@ export const NotificationsPage: React.FC = () => {
     }
   };
 
+  const myTotalPages = Math.max(1, Math.ceil(myItems.length / MY_NOTIFICATIONS_PAGE_SIZE));
+  const safeMyPage = Math.min(myPage, myTotalPages);
+  const pagedMyItems = myItems.slice(
+    (safeMyPage - 1) * MY_NOTIFICATIONS_PAGE_SIZE,
+    safeMyPage * MY_NOTIFICATIONS_PAGE_SIZE
+  );
+
   return (
     <div>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
-          <h1 className="mb-1">Notifications & Delivery Monitor</h1>
+          <h1 className="mb-1">
+            {isAdmin ? 'Notifications & Delivery Monitor' : 'My Notifications'}
+          </h1>
           <p className="text-muted small mb-0">
-            Track system notifications, delivery statuses, and retry failed dispatches.
+            {isAdmin
+              ? 'View your personal alerts or monitor system-wide notification delivery statuses.'
+              : 'Stay updated on status changes, assignments, and messages for your reports.'}
           </p>
         </div>
         <div className="d-flex gap-2">
@@ -85,7 +123,7 @@ export const NotificationsPage: React.FC = () => {
               <i className="bi bi-check2-all me-1" /> Read All
             </button>
           )}
-          {isStaffOrAdmin && (
+          {isAdmin && (
             <div className="btn-group">
               <button
                 type="button"
@@ -108,7 +146,7 @@ export const NotificationsPage: React.FC = () => {
 
       {loading ? (
         <LoadingState message="Loading notifications..." />
-      ) : tab === 'my' ? (
+      ) : tab === 'my' || !isAdmin ? (
         myItems.length === 0 ? (
           <EmptyState
             icon="bi-bell-slash"
@@ -116,45 +154,58 @@ export const NotificationsPage: React.FC = () => {
             description="You have no notifications in your inbox."
           />
         ) : (
-          <div className="d-flex flex-column gap-2">
-            {myItems.map((n) => (
-              <div
-                key={n.id}
-                className="card"
-                style={{
-                  borderLeft: n.isRead ? undefined : '4px solid #E88B32',
-                }}
-              >
-                <div className="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
-                  <div>
-                    <div className="d-flex align-items-center gap-2 mb-1">
-                      <span className="fw-semibold">{n.title}</span>
-                      {n.reportReferenceNumber && n.reportId && (
-                        <Link
-                          to={`/reports/${n.reportId}`}
-                          className="fixit-badge fixit-badge-soft-orange text-decoration-none"
-                        >
-                          {n.reportReferenceNumber}
-                        </Link>
-                      )}
-                      <span className="small text-muted">
-                        {new Date(n.createdAtUtc).toLocaleString()}
-                      </span>
+          <div className="card">
+            <div className="card-body d-flex flex-column gap-2">
+              {pagedMyItems.map((n) => (
+                <div
+                  key={n.id}
+                  className="card"
+                  style={{
+                    backgroundColor: n.isRead ? '#FFFFFF' : 'rgba(232, 139, 50, 0.06)',
+                  }}
+                >
+                  <div className="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div>
+                      <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
+                        {!n.isRead && (
+                          <span className="fixit-badge fixit-badge-orange">Unread</span>
+                        )}
+                        <span className="fw-semibold">{n.title}</span>
+                        {n.reportReferenceNumber && n.reportId && (
+                          <Link
+                            to={`/reports/${n.reportId}`}
+                            className="fixit-badge fixit-badge-soft-orange text-decoration-none"
+                          >
+                            {n.reportReferenceNumber}
+                          </Link>
+                        )}
+                        <span className="small text-muted">
+                          {new Date(n.createdAtUtc).toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="small">{n.message}</div>
                     </div>
-                    <div className="small">{n.message}</div>
+                    {!n.isRead && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-charcoal"
+                        onClick={() => handleMarkRead(n.id)}
+                      >
+                        Mark Read
+                      </button>
+                    )}
                   </div>
-                  {!n.isRead && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-charcoal"
-                      onClick={() => handleMarkRead(n.id)}
-                    >
-                      Mark Read
-                    </button>
-                  )}
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+            <div className="card-body border-top py-2">
+              <PaginationBar
+                pageNumber={safeMyPage}
+                totalPages={myTotalPages}
+                totalCount={myItems.length}
+                onPageChange={(p) => setMyPage(p)}
+              />
+            </div>
           </div>
         )
       ) : (
@@ -181,7 +232,7 @@ export const NotificationsPage: React.FC = () => {
               <thead className="table-light">
                 <tr>
                   <th className="ps-3">Recipient</th>
-                  <th>Title & Report</th>
+                  <th>Title & Message</th>
                   <th>Delivery Status</th>
                   <th>Retries</th>
                   <th>Created</th>
@@ -243,12 +294,15 @@ export const NotificationsPage: React.FC = () => {
 };
 
 export const AuditLogsPage: React.FC = () => {
+  const { hasRole } = useAuth();
   const { showToast } = useToast();
   const [data, setData] = useState<PagedResult<AuditLogItem> | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [entityName, setEntityName] = useState('');
   const [pageNumber, setPageNumber] = useState(1);
+
+  const isAdmin = hasRole('Administrator');
 
   const loadLogs = (page = pageNumber) => {
     setLoading(true);
@@ -257,7 +311,7 @@ export const AuditLogsPage: React.FC = () => {
         search: search.trim() || undefined,
         entityName: entityName || undefined,
         pageNumber: page,
-        pageSize: 15,
+        pageSize: AUDIT_LOG_PAGE_SIZE,
       })
       .then((res) => {
         setData(res);
@@ -270,15 +324,21 @@ export const AuditLogsPage: React.FC = () => {
   };
 
   useEffect(() => {
-    loadLogs(1);
-  }, [entityName]);
+    if (isAdmin) {
+      loadLogs(1);
+    }
+  }, [entityName, isAdmin]);
+
+  if (!isAdmin) {
+    return <Navigate to="/reports" replace />;
+  }
 
   return (
     <div>
       <div className="mb-3">
-        <h1 className="mb-1">Security & Operational Audit Logs</h1>
+        <h1 className="mb-1">Audit Log</h1>
         <p className="text-muted small mb-0">
-          Immutable trail of authentication events, report status changes, assignments, and role administration.
+          Simplified administrator summary of recent system activity and changes.
         </p>
       </div>
 
@@ -297,7 +357,7 @@ export const AuditLogsPage: React.FC = () => {
                 className="form-control"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by actor email, action, or change summary..."
+                placeholder="Search by user email, activity, or summary..."
               />
             </div>
             <div className="col-md-4">
@@ -306,60 +366,79 @@ export const AuditLogsPage: React.FC = () => {
                 value={entityName}
                 onChange={(e) => setEntityName(e.target.value)}
               >
-                <option value="">All Resource Types</option>
-                <option value="CommunityReport">CommunityReport</option>
-                <option value="User">User</option>
-                <option value="MaintenanceTeam">MaintenanceTeam</option>
-                <option value="ReportCategory">ReportCategory</option>
+                <option value="">All Activity Areas</option>
+                <option value="CommunityReport">Reports</option>
+                <option value="User">Users & Accounts</option>
+                <option value="MaintenanceTeam">Maintenance Teams</option>
+                <option value="ReportCategory">Categories</option>
               </select>
             </div>
-            <div className="col-md-2">
-              <button type="submit" className="btn btn-charcoal w-100">
-                Search
+            <div className="col-md-2 d-flex gap-2">
+              <button type="submit" className="btn btn-charcoal flex-grow-1">
+                Filter
               </button>
+              {(search || entityName) && (
+                <button
+                  type="button"
+                  className="btn btn-outline-charcoal"
+                  onClick={() => {
+                    setSearch('');
+                    setEntityName('');
+                    setTimeout(() => loadLogs(1), 0);
+                  }}
+                  title="Reset filters"
+                >
+                  <i className="bi bi-x-lg" />
+                </button>
+              )}
             </div>
           </div>
         </form>
       </div>
 
       {loading || !data ? (
-        <LoadingState message="Loading security audit logs..." />
+        <LoadingState message="Loading audit log..." />
+      ) : data.items.length === 0 ? (
+        <EmptyState
+          icon="bi-shield-check"
+          title="No Audit Entries"
+          description="No audit entries match your filter."
+        />
       ) : (
         <div className="card">
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0">
               <thead className="table-light">
                 <tr>
-                  <th className="ps-3">Timestamp (UTC)</th>
-                  <th>Actor</th>
-                  <th>Action</th>
-                  <th>Resource</th>
-                  <th>Change Summary</th>
-                  <th className="pe-3">IP</th>
+                  <th className="ps-3">Date & Time</th>
+                  <th>User</th>
+                  <th>Activity</th>
+                  <th className="pe-3">Summary</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((log) => (
                   <tr key={log.id}>
-                    <td className="ps-3 small text-muted">
+                    <td className="ps-3 small text-muted text-nowrap">
                       {new Date(log.timestampUtc).toLocaleString()}
                     </td>
                     <td>
                       <div className="small fw-semibold">{log.userEmail || 'System'}</div>
                       {log.userRole && (
-                        <div className="small text-muted">{log.userRole}</div>
+                        <span className="fixit-badge fixit-badge-neutral mt-1">
+                          {log.userRole}
+                        </span>
                       )}
                     </td>
                     <td>
                       <span className="fixit-badge fixit-badge-soft-orange">
-                        {log.action}
+                        {formatAuditAction(log.action)}
                       </span>
+                      <div className="small text-muted mt-1">
+                        {formatAuditResource(log.entityName)}
+                      </div>
                     </td>
-                    <td className="small">{log.entityName}</td>
-                    <td className="small">{log.changeSummary}</td>
-                    <td className="pe-3 small font-monospace text-muted">
-                      {log.ipAddress || '—'}
-                    </td>
+                    <td className="pe-3 small">{log.changeSummary}</td>
                   </tr>
                 ))}
               </tbody>
@@ -378,4 +457,3 @@ export const AuditLogsPage: React.FC = () => {
     </div>
   );
 };
-

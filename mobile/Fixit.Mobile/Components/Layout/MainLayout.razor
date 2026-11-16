@@ -30,8 +30,7 @@
     @if (!string.IsNullOrWhiteSpace(_toastMessage))
     {
         <div class="px-3 pt-2 position-sticky" style="top: 56px; z-index: 1080;">
-            <div class="card p-2 shadow-sm"
-                 style="border-left: 4px solid @(_toastIsError ? "#252B2B" : "#E88B32") !important;">
+            <div class="card p-2 shadow-sm">
                 <div class="d-flex align-items-center justify-content-between">
                     <div class="small">
                         <i class="bi @(_toastIsError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill") me-1"

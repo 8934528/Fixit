@@ -78,12 +78,13 @@ export const PaginationBar: React.FC<{
   totalCount: number;
   onPageChange: (page: number) => void;
 }> = ({ pageNumber, totalPages, totalCount, onPageChange }) => {
-  if (totalPages <= 1) return null;
+  if (totalCount <= 0) return null;
+  const safeTotalPages = Math.max(1, totalPages);
 
   return (
-    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
       <span className="text-muted small">
-        Page {pageNumber} of {totalPages} ({totalCount} records)
+        Page {pageNumber} of {safeTotalPages} ({totalCount} {totalCount === 1 ? 'record' : 'records'})
       </span>
       <nav aria-label="Pagination">
         <ul className="pagination pagination-sm mb-0">
@@ -99,8 +100,8 @@ export const PaginationBar: React.FC<{
               <i className="bi bi-chevron-left" />
             </button>
           </li>
-          {Array.from({ length: Math.min(5, totalPages) }, (_, idx) => {
-            const start = Math.max(1, Math.min(pageNumber - 2, totalPages - 4));
+          {Array.from({ length: Math.min(5, safeTotalPages) }, (_, idx) => {
+            const start = Math.max(1, Math.min(pageNumber - 2, safeTotalPages - 4));
             const page = start + idx;
             return (
               <li key={page} className={`page-item ${page === pageNumber ? 'active' : ''}`}>
@@ -114,12 +115,12 @@ export const PaginationBar: React.FC<{
               </li>
             );
           })}
-          <li className={`page-item ${pageNumber >= totalPages ? 'disabled' : ''}`}>
+          <li className={`page-item ${pageNumber >= safeTotalPages ? 'disabled' : ''}`}>
             <button
               type="button"
               className="page-link"
               onClick={() => onPageChange(pageNumber + 1)}
-              disabled={pageNumber >= totalPages}
+              disabled={pageNumber >= safeTotalPages}
               title="Next page"
               aria-label="Next page"
             >

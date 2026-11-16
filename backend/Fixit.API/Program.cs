@@ -113,16 +113,30 @@ builder.Services.AddRateLimiter(options =>
 });
 
 // CORS Configuration
-var allowedOriginsRaw = Environment.GetEnvironmentVariable("ALLOWED_ORIGINS")
-                        ?? "http://localhost:5173,https://localhost:5173";
+var allowedOriginsRaw = Environment.GetEnvironmentVariable("ALLOWED_ORIGINS") ?? "http://localhost:8526,https://localhost:8526,http://localhost:5173,https://localhost:5173";
+
 var allowedOrigins = allowedOriginsRaw
-    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("FixitCors", policy =>
     {
-        policy.WithOrigins(allowedOrigins)
+        policy.SetIsOriginAllowed(origin =>
+              {
+                  if (allowedOrigins.Contains(origin))
+                  {
+                      return true;
+                  }
+
+                  if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                  {
+                      return uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || uri.Host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase);
+                  }
+
+                  return false;
+              })
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -154,6 +168,7 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+app.UseCors("FixitCors");
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // Apply pending EF Core migrations and seed initial reference data when database is reachable

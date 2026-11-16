@@ -64,8 +64,8 @@ public class AuthService(
             nameof(User),
             user.Id.ToString(),
             $"Resident account registered for {user.Email}.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
 
         IReadOnlyList<string> roles = [RoleNames.Resident];
         var (accessToken, expiresAtUtc) = jwtGenerator.GenerateAccessToken(user, roles);
@@ -145,8 +145,8 @@ public class AuthService(
             nameof(User),
             user.Id.ToString(),
             $"User {user.Email} logged in successfully.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
 
         return new AuthResponseDto(accessToken, rawRefreshToken, expiresAtUtc, MapUserProfile(user, roles));
     }
@@ -232,8 +232,8 @@ public class AuthService(
             nameof(User),
             userId.ToString(),
             "User logged out and revoked active refresh session.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
     }
 
     public async Task<string> RequestPasswordResetAsync(ForgotPasswordRequest request, string? ipAddress, CancellationToken ct = default)
@@ -259,8 +259,8 @@ public class AuthService(
             nameof(User),
             user.Id.ToString(),
             "Password reset token generated.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
 
         return rawResetCode;
     }
@@ -304,8 +304,8 @@ public class AuthService(
             nameof(User),
             user.Id.ToString(),
             "User reset password using verification token.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
     }
 
     public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, string? ipAddress, CancellationToken ct = default)
@@ -332,8 +332,8 @@ public class AuthService(
             nameof(User),
             user.Id.ToString(),
             "User changed their password.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
     }
 
     internal static void ValidatePasswordStrength(string password)
@@ -405,8 +405,8 @@ public class UserService(
             nameof(User),
             user.Id.ToString(),
             $"User {user.Email} updated their personal profile.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
 
         return AuthService.MapUserProfile(user, roles);
     }
@@ -511,8 +511,8 @@ public class UserService(
             nameof(User),
             user.Id.ToString(),
             $"Created account {user.Email} with role {request.Role}.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
 
         return AuthService.MapUserProfile(user, [role.Name]);
     }
@@ -579,8 +579,8 @@ public class UserService(
             nameof(User),
             user.Id.ToString(),
             $"Updated user {user.Email}: Role={request.Role}, Status={request.Status}.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
 
         return AuthService.MapUserProfile(user, [role.Name]);
     }
@@ -632,8 +632,8 @@ public class UserService(
             nameof(User),
             user.Id.ToString(),
             $"Changed status of {user.Email} to {status}.",
-            ipAddress,
-            ct);
+            ipAddress: null,
+            ct: ct);
 
         return AuthService.MapUserProfile(user, roles);
     }

@@ -7,7 +7,8 @@ import type {
   ReportPriority,
   ReportStatus,
 } from '../../types/models';
-import { PriorityBadge, StatusBadge } from '../../components/common/CommonUi';
+import { PaginationBar, PriorityBadge, StatusBadge } from '../../components/common/CommonUi';
+import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
 declare global {
@@ -16,8 +17,14 @@ declare global {
   }
 }
 
+const MAP_LIST_PAGE_SIZE = 4;
+
 export const ReportMapPage: React.FC = () => {
+  const { hasRole } = useAuth();
   const { showToast } = useToast();
+  const isStaffOrAdmin = hasRole('Administrator', 'MunicipalStaff');
+  const isWorkerOnly = !isStaffOrAdmin && hasRole('MaintenanceWorker');
+
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<any>(null);
   const markersLayerRef = useRef<any>(null);
@@ -25,6 +32,7 @@ export const ReportMapPage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [markers, setMarkers] = useState<MapReportMarker[]>([]);
   const [selectedMarker, setSelectedMarker] = useState<MapReportMarker | null>(null);
+  const [pageNumber, setPageNumber] = useState(1);
 
   const [status, setStatus] = useState<ReportStatus | ''>('');
   const [categoryId, setCategoryId] = useState('');
@@ -45,6 +53,7 @@ export const ReportMapPage: React.FC = () => {
       })
       .then((list) => {
         setMarkers(list);
+        setPageNumber(1);
         if (list.length > 0 && !selectedMarker) {
           setSelectedMarker(list[0]);
         }
@@ -99,13 +108,24 @@ export const ReportMapPage: React.FC = () => {
     });
   }, [markers]);
 
+  const totalPages = Math.max(1, Math.ceil(markers.length / MAP_LIST_PAGE_SIZE));
+  const safePage = Math.min(pageNumber, totalPages);
+  const pagedMarkers = markers.slice(
+    (safePage - 1) * MAP_LIST_PAGE_SIZE,
+    safePage * MAP_LIST_PAGE_SIZE
+  );
+
   return (
     <div>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
-          <h1 className="mb-1">Interactive Community Report Map</h1>
+          <h1 className="mb-1">
+            {isWorkerOnly ? 'Assigned Task Locations Map' : 'Interactive Community Report Map'}
+          </h1>
           <p className="text-muted small mb-0">
-            Geographical distribution of reported issues. Private resident details are never exposed on map markers.
+            {isWorkerOnly
+              ? 'Geographical locations of maintenance tasks assigned to you and your team.'
+              : 'Geographical distribution of reported issues. Private resident details are never exposed on map markers.'}
           </p>
         </div>
       </div>
@@ -121,8 +141,8 @@ export const ReportMapPage: React.FC = () => {
                 onChange={(e) => setStatus(e.target.value as ReportStatus | '')}
               >
                 <option value="">All Statuses</option>
-                <option value="Submitted">Submitted</option>
-                <option value="Verified">Verified</option>
+                {!isWorkerOnly && <option value="Submitted">Submitted</option>}
+                {!isWorkerOnly && <option value="Verified">Verified</option>}
                 <option value="Assigned">Assigned</option>
                 <option value="InProgress">In Progress</option>
                 <option value="Resolved">Resolved</option>
@@ -231,11 +251,8 @@ export const ReportMapPage: React.FC = () => {
 
           <div className="card">
             <div className="card-header">Plotted Locations</div>
-            <div
-              className="list-group list-group-flush"
-              style={{ maxHeight: '260px', overflowY: 'auto' }}
-            >
-              {markers.map((m) => (
+            <div className="list-group list-group-flush">
+              {pagedMarkers.map((m) => (
                 <button
                   key={m.id}
                   type="button"
@@ -257,10 +274,17 @@ export const ReportMapPage: React.FC = () => {
                 </button>
               ))}
             </div>
+            <div className="card-body border-top py-2">
+              <PaginationBar
+                pageNumber={safePage}
+                totalPages={totalPages}
+                totalCount={markers.length}
+                onPageChange={(p) => setPageNumber(p)}
+              />
+            </div>
           </div>
         </div>
       </div>
     </div>
   );
 };
-

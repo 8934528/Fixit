@@ -22,6 +22,27 @@ import type {
 } from '../types/models';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:5080/api';
+const FALLBACK_API_BASE_URLS = ['/api', 'http://localhost:5080/api', 'https://localhost:7183/api'];
+
+async function fetchWithFallback(endpoint: string, init: RequestInit): Promise<Response> {
+  const candidates = [
+    API_BASE_URL,
+    ...FALLBACK_API_BASE_URLS.filter((url) => url !== API_BASE_URL),
+  ];
+
+  let lastError: unknown;
+  for (const baseUrl of candidates) {
+    try {
+      return await fetch(`${baseUrl}${endpoint}`, init);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Unable to connect to the Fixit API server. Ensure the backend is running on http://localhost:5080.');
+}
 
 const STORAGE_KEYS = {
   ACCESS_TOKEN: 'fixit_access_token',
@@ -75,7 +96,7 @@ async function request<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const response = await fetchWithFallback(endpoint, {
     ...options,
     headers,
   });
@@ -106,7 +127,7 @@ async function request<T>(
 
 async function tryRefreshSession(refreshToken: string): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+    const res = await fetchWithFallback('/auth/refresh', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
