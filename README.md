@@ -15,120 +15,91 @@
 
 ---
 
-## 1. Project Name
+## Project Name
 
 **Fixit** — Community Issue Reporting and Management System
 
 ---
 
-## 2. Project Description
+## Project Description
 
-Fixit is an integrated civic platform that enables community residents to report public infrastructure defects and environmental hazards via a mobile application while empowering municipal administrators, supervisors, and maintenance teams to verify, assign, track, and resolve those issues through a web operations portal.
-
----
-
-## 3. Problem Statement
-
-Communities frequently experience infrastructure and environmental defects—such as potholes, broken streetlights, burst water pipes, blocked stormwater drains, illegal dumping, and public safety hazards. Residents often lack a transparent channel to report these issues or monitor whether repairs are underway, while municipal maintenance departments struggle to triage incoming reports, coordinate field teams, and maintain an auditable service delivery record.
+Fixit is a platform for reporting and fixing community issues. Residents use a mobile app to report broken public infrastructure. Municipal staff and workers use a web portal to review, assign, track, and fix these issues.
 
 ---
 
-## 4. Proposed Solution
+## Problem Statement
 
-Fixit provides a single source of truth connecting residents and municipal operations:
-
-1. **Resident Mobile Application (.NET MAUI Blazor Hybrid):** Allows residents to capture photographs, lock GPS coordinates, submit reports, save offline drafts when connectivity is poor, and track step-by-step resolution progress.
-2. **Municipal Web Portal (React + TypeScript + Vite):** Provides role-based dashboards, real-time analytics, interactive OpenStreetMap/Leaflet mapping, maintenance team dispatch, category/SLA management, notification delivery monitoring, and security audit logging.
-3. **Centralised REST API (ASP.NET Core 10 + PostgreSQL):** Enforces authentication, role and resource authorization, state-machine workflow transitions, binary image verification, and POPIA-aligned audit trails.
+Communities often face issues like potholes, broken streetlights, water leaks, blocked drains, and illegal dumping. Residents rarely have an easy way to report these problems or check repair progress. At the same time, municipal teams struggle to track incoming reports and manage field repairs.
 
 ---
 
-## 5. Main System Features
+## Proposed Solution
 
-- **End-to-End Report Lifecycle:** Controlled state machine (`Submitted` -> `UnderReview` -> `Verified` -> `Assigned` -> `InProgress` -> `AwaitingInformation` -> `Resolved`, plus `Rejected`, `Duplicate`, `Reopened`, and `Withdrawn`).
-- **Operational Analytics Dashboard:** Live backend metrics for total, new, pending, awaiting assignment, in-progress, resolved, rejected, and overdue reports, alongside category, status, time-series, ward, and team performance charts.
-- **Interactive Geo-Spatial Map:** OpenStreetMap and Leaflet integration with status/priority marker styling, area filtering, and privacy-preserving popups.
-- **Maintenance Team & Dispatch Management:** Multi-worker maintenance squads, supervisor assignment, technician acknowledgement, field obstacle reporting, and completion photo uploads.
-- **Offline Draft Resilience:** Mobile residents can save report drafts locally and submit once connectivity is restored.
-- **Notification & Audit Center:** Delivery status tracking, failed notification retries, user notification preferences, and immutable administrative audit logs.
+Fixit connects residents and municipal teams in one system:
+
+- **Resident Mobile App (.NET MAUI Blazor Hybrid):** Residents take photos, capture GPS locations, submit reports, save offline drafts, and track repairs.
+- **Municipal Web Portal (React + TypeScript + Vite):** Staff view dashboards, check maps, assign work teams, manage categories, and review audit logs.
+- **Backend REST API (ASP.NET Core 10 + PostgreSQL):** The server handles logins, user roles, report status rules, photo checks, and data security.
 
 ---
 
-## 6. User Roles
+## Main System Features
 
-| Role | Key Permissions |
+- **Full Report Workflow:** Reports move through clear steps (`Submitted`, `UnderReview`, `Verified`, `Assigned`, `InProgress`, `AwaitingInformation`, `Resolved`, `Rejected`, `Duplicate`, `Reopened`, and `Withdrawn`).
+- **Live Dashboard:** Shows counts and charts for new, active, resolved, rejected, and overdue reports.
+- **Interactive Map:** Displays report pins on an OpenStreetMap view with filters by status, priority, and area.
+- **Team Dispatch:** Staff assign reports to teams and workers. Workers update progress, report obstacles, and upload completion photos.
+- **Offline Drafts:** Residents can save reports on their phone when offline and send them later.
+- **Notifications and Audit Logs:** Sends status alerts to users and records every system action in an audit log.
+
+---
+
+## User Roles
+
+| Role | Main Permissions |
 | :--- | :--- |
-| **Administrator** | Full system oversight: dashboard analytics, report management, user/role administration, maintenance teams, categories/priorities, notification retry queue, and security audit logs. |
-| **Municipal Staff / Supervisor** | Review and verify incoming reports, assign/reassign tasks to maintenance teams and workers, reject invalid/duplicate reports with mandatory reasons, and monitor progress. |
-| **Maintenance Worker** | View assigned tasks and GPS locations, acknowledge assignments, transition tasks (`InProgress`, `AwaitingInformation`, `Resolved`), record field obstacles, and upload completion photos. |
-| **Resident** | Register and manage personal profile, submit geo-tagged reports with photos, view only their own reports, append requested information, withdraw unactioned reports, and receive status notifications. |
+| **Administrator** | Manages the whole system. Views analytics, reports, users, roles, teams, categories, notifications, and audit logs. |
+| **Municipal Staff / Supervisor** | Reviews and verifies reports. Assigns work to teams and workers. Rejects invalid or duplicate reports with a reason. |
+| **Maintenance Worker** | Views assigned tasks and locations. Accepts jobs, updates status, notes field issues, and uploads repair photos. |
+| **Resident** | Creates an account, submits reports with photos and GPS, views own reports, adds extra info, and gets status updates. |
 
 ---
 
-## 7. Technology Stack
+## Technology Stack
 
-- **Web Frontend:** React, Vite, TypeScript, React Router, Bootstrap 5, Bootstrap Icons, Leaflet / OpenStreetMap, Custom CSS3.
-- **Mobile Application:** .NET 10 MAUI Blazor Hybrid, C#, Razor Components, MAUI `Geolocation`, `MediaPicker`, `SecureStorage`, and `Preferences`.
-- **Backend API:** ASP.NET Core 10 Web API, Entity Framework Core 10, PostgreSQL 16+, JWT Bearer Authentication, Rate Limiting, OpenAPI / Swagger UI.
-- **Infrastructure:** Docker, Docker Compose, environment-driven secrets (`.env`), and volume-backed media storage.
-
----
-
-## 8. Project Architecture
-
-Fixit uses a modular Clean Architecture in the backend so domain logic remains independent of database and presentation concerns:
-
-- `Fixit.Domain`: Core entities, enums, and report state-transition business rules (`ReportWorkflowRules`).
-- `Fixit.Shared`: Common API response wrappers (`ApiResponse<T>`, `PagedResult<T>`), role constants, and upload limits.
-- `Fixit.Applications`: DTOs, custom domain exceptions, and service interfaces.
-- `Fixit.Infrastructure`: EF Core `FixitDbContext`, PostgreSQL migrations, `DatabaseSeeder`, PBKDF2 password hasher, JWT generator, binary-verified file storage, and service implementations.
-- `Fixit.API`: REST controllers, environment variable loader/validator, global exception middleware, CORS, rate limiting, and OpenAPI configuration.
-
-See [docs/system_architecture.md](file:///c:/Users/Mihlali/Downloads/Fixit/docs/system_architecture.md) for the full architectural diagram.
+- **Web Frontend:** React, Vite, TypeScript, React Router, Bootstrap 5, Bootstrap Icons, Leaflet / OpenStreetMap, CSS3.
+- **Mobile App:** .NET 10 MAUI Blazor Hybrid, C#, Razor Components, MAUI Geolocation, MediaPicker, SecureStorage, Preferences.
+- **Backend API:** ASP.NET Core 10 Web API, Entity Framework Core 10, PostgreSQL 16+, JWT Authentication, Rate Limiting, Swagger UI.
+- **Infrastructure:** Docker, Docker Compose, `.env` configuration, and local file storage.
 
 ---
 
-## 9. Project Folder Structure
+## Project Architecture
 
-```text
-Fixit/
-├── backend/
-│   ├── Fixit.API/
-│   ├── Fixit.Applications/
-│   ├── Fixit.Infrastructure/
-│   ├── Fixit.Domain/
-│   └── Fixit.Shared/
-├── frontend/
-│   └── fixit-web/
-├── mobile/
-│   └── Fixit.Mobile/
-├── policies/
-│   ├── data_protection.md
-│   └── access_incident.md
-├── docs/
-│   └── system_architecture.md
-├── docker-compose.yml
-├── .env
-├── .env.example
-├── .gitignore
-├── Fixit.slnx
-└── README.md
-```
+The backend uses Clean Architecture. Each project has a clear job:
+
+- `Fixit.Domain`: Core database models, enums, and status rules.
+- `Fixit.Shared`: Common API response models, role names, and file upload limits.
+- `Fixit.Applications`: Data transfer objects (DTOs), custom errors, and service interfaces.
+- `Fixit.Infrastructure`: Database context, migrations, seed data, password hashing, JWT tokens, file storage, and services.
+- `Fixit.API`: API controllers, `.env` loader, error middleware, CORS, rate limiting, and Swagger setup.
+
+See [docs/system_architecture.md](docs/system_architecture.md) for the full diagram.
 
 ---
 
-## 10. Prerequisites
+## Prerequisites
 
-- **.NET SDK:** .NET 10.0 SDK (`10.0.100` or newer) with `.NET MAUI` workload for mobile builds.
-- **Node.js:** v20+ or v24+ with npm.
-- **Database:** PostgreSQL 16+ (local instance or via Docker Compose).
-- **Docker:** Docker Desktop (optional, for containerised deployment).
+- **.NET SDK:** .NET 10.0 SDK (with the `.NET MAUI` workload for the mobile app).
+- **Node.js:** Version 20 or newer with npm.
+- **Database:** PostgreSQL 16 or newer.
+- **Docker:** Docker Desktop (optional).
 
 ---
 
-## 11. Environment Configuration
+## Environment Configuration
 
-Copy `.env.example` to `.env` in the repository root and configure your values:
+Copy `.env.example` to `.env` in the root folder. Fill in your settings:
 
 ```env
 # Database Configuration
@@ -144,33 +115,34 @@ JWT_ISSUER=Fixit.API
 JWT_AUDIENCE=Fixit.Clients
 ```
 
-The backend validates these variables on startup and fails fast with a clear configuration message if any secret is missing or left as a placeholder.
+The API checks these values on startup. It stops with a clear message if any secret is missing.
 
 ---
 
-## 12. Database Setup
+## Database Setup
 
-1. Ensure PostgreSQL is running on the host and port specified in `.env` (or start it via `docker compose up -d postgres`).
-2. When `Fixit.API` starts, it automatically applies pending EF Core migrations (`20261114180000_InitialCreate`) and seeds initial roles, the 10 mandatory report categories, maintenance teams, and sample accounts.
-3. To apply migrations manually via CLI:
-
-   ```powershell
-   dotnet ef database update --project backend/Fixit.Infrastructure --startup-project backend/Fixit.API
-   ```
-
----
-
-## 13. Backend Setup
+- Make sure PostgreSQL is running on the host and port in your `.env` file.
+- Start `Fixit.API`. It creates the database, runs migrations, and adds starter roles, categories, teams, and demo users.
+- You can also run migrations manually:
 
 ```powershell
-cd backend/Fixit.API
-dotnet restore
-dotnet run --urls "http://localhost:5080"
+dotnet ef database update --project backend/Fixit.Infrastructure --startup-project backend/Fixit.API
 ```
 
 ---
 
-## 14. Web Frontend Setup
+## Backend Setup
+
+```powershell
+cd backend/Fixit.API
+dotnet run
+```
+
+The API starts at `http://localhost:5080`.
+
+---
+
+## Web Frontend Setup
 
 ```powershell
 cd frontend/fixit-web
@@ -178,25 +150,25 @@ npm install
 npm run dev
 ```
 
-The Vite development server starts at `http://localhost:5173` and connects to `http://localhost:5080/api` (configurable via `VITE_API_BASE_URL`).
+The web app opens at `http://localhost:5173`. It connects to the API at `http://localhost:5080/api`.
 
 ---
 
-## 15. Mobile Application Setup
+## Mobile Application Setup
 
-1. Open `Fixit.slnx` in Visual Studio 2026 (or run via .NET CLI).
-2. Select `Fixit.Mobile` as the startup project and choose your target (`net10.0-windows10.0.19041.0` or `net10.0-android`).
-3. Build and run:
+- Open `Fixit.slnx` in Visual Studio 2026.
+- Set `Fixit.Mobile` as the startup project.
+- Choose Windows or Android and run the app, or build from the terminal:
 
-   ```powershell
-   dotnet build mobile/Fixit.Mobile/Fixit.Mobile.csproj -f net10.0-windows10.0.19041.0
-   ```
+```powershell
+dotnet build mobile/Fixit.Mobile/Fixit.Mobile.csproj -f net10.0-windows10.0.19041.0
+```
 
 ---
 
-## 16. Docker Setup
+## Docker Setup
 
-Run the entire stack (PostgreSQL 16, ASP.NET Core API, and Nginx-hosted React Web Dashboard) with a single command:
+You can run PostgreSQL, the API, and the web portal together using Docker:
 
 ```powershell
 docker compose up --build -d
@@ -204,24 +176,24 @@ docker compose up --build -d
 
 - **PostgreSQL:** `localhost:5432`
 - **Backend API & Swagger:** `http://localhost:5080/swagger`
-- **Web Application:** `http://localhost:5173`
+- **Web App:** `http://localhost:5173`
 
 ---
 
-## 17. API Documentation
+## API Documentation
 
-When `Fixit.API` is running, interactive OpenAPI / Swagger documentation is available at:
+Start `Fixit.API` and open these links in your browser:
 
 - **Swagger UI:** `http://localhost:5080/swagger`
-- **OpenAPI JSON Spec:** `http://localhost:5080/openapi/v1.json`
+- **OpenAPI JSON:** `http://localhost:5080/openapi/v1.json`
 
 ---
 
-## 18. Authentication Overview
+## Authentication Overview
 
-- **Password Security:** PBKDF2-SHA512 (100,000 iterations) with per-user cryptographic salts.
-- **Tokens:** Short-lived HMAC-SHA256 JWT access tokens (30 minutes) paired with rotating, revocable refresh tokens (`RefreshTokens` table).
-- **Demo Seeded Accounts:**
+- **Passwords:** Hashed with PBKDF2-SHA512 and a unique salt per user.
+- **Tokens:** Uses 30-minute JWT access tokens and refresh tokens stored in the database.
+- **Demo Accounts:**
   - **Administrator:** `admin@fixit.gov.za` / `Admin@Fixit2026!`
   - **Municipal Staff:** `staff@fixit.gov.za` / `Staff@Fixit2026!`
   - **Maintenance Worker:** `worker@fixit.gov.za` / `Worker@Fixit2026!`
@@ -229,29 +201,29 @@ When `Fixit.API` is running, interactive OpenAPI / Swagger documentation is avai
 
 ---
 
-## 19. Security Information
+## Security Information
 
-- **Zero Client Trust:** All role checks, resource ownership validations, priority overrides, and workflow state transitions are enforced server-side.
-- **Secure Image Uploads:** Validates binary magic bytes (`JPEG`, `PNG`, `WEBP`), enforces a 5 MB file size limit, randomises filenames with GUIDs, stores files outside web root, and requires JWT authorization to retrieve report photos.
-- **API Hardening:** Fixed-window rate limiting on `/api/auth/*` and global endpoints, account lockout after 5 failed login attempts, explicit CORS origins, and security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`).
-
----
-
-## 20. Policy Documentation References
-
-- **Data Protection & POPIA Policy:** [policies/data_protection.md](file:///c:/Users/Mihlali/Downloads/Fixit/policies/data_protection.md)
-- **Access Control & Incident Response Policy:** [policies/access_incident.md](file:///c:/Users/Mihlali/Downloads/Fixit/policies/access_incident.md)
-- **System Architecture Guide:** [docs/system_architecture.md](file:///c:/Users/Mihlali/Downloads/Fixit/docs/system_architecture.md)
+- **Server Checks:** The server checks user roles, report ownership, and status rules on every request.
+- **Safe Photo Uploads:** Only `JPEG`, `PNG`, and `WEBP` images up to 5 MB are allowed. Files are renamed with GUIDs and stored outside the public web folder.
+- **API Protection:** Includes rate limiting, account lockouts after 5 failed logins, strict CORS rules, and security headers.
 
 ---
 
-## 21. Development Instructions
+## Policy Documentation References
 
-1. Keep secrets exclusively in `.env` (never commit `.env` to Git; update `.env.example` with placeholders when adding new variables).
-2. Respect the 3-colour UI design palette (`#252B2B` Charcoal, `#E88B32` Orange, `#F7F7F4` Off-white), `7px` card border-radius, and Bootstrap Icons (`bi-*`) across both web and mobile interfaces.
-3. Verify backend and frontend builds before committing:
+- **Data Protection Policy:** [policies/data_protection.md](policies/data_protection.md)
+- **Access & Incident Policy:** [policies/access_incident.md](policies/access_incident.md)
+- **System Architecture Guide:** [docs/system_architecture.md](docs/system_architecture.md)
 
-   ```powershell
-   dotnet build backend/Fixit.API/Fixit.API.csproj
-   cd frontend/fixit-web && npm run build
-   ```
+---
+
+## Development Instructions
+
+- Keep all secrets in `.env`. Never commit `.env` to Git.
+- Follow the 3-colour theme (`#252B2B` Charcoal, `#E88B32` Orange, `#F7F7F4` Off-white), `7px` card corners, and Bootstrap Icons (`bi-*`).
+- Test both builds before committing code:
+
+```powershell
+dotnet build backend/Fixit.API/Fixit.API.csproj
+cd frontend/fixit-web && npm run build
+```

@@ -1,8 +1,8 @@
 # Fixit System Architecture
 
-## 1. Architectural Overview
+## 1. Overview
 
-Fixit follows a **Clean Architecture** (Onion/Layered) design pattern for its backend, paired with a modular **React 18+ TypeScript** single-page application for municipal administration and a **.NET 10 MAUI Blazor Hybrid** application for resident reporting.
+Fixit uses Clean Architecture for the backend. It connects to a React web portal for staff and a .NET MAUI app for residents.
 
 ```text
 +-------------------------------------------------------------------------+
@@ -36,38 +36,37 @@ Fixit follows a **Clean Architecture** (Onion/Layered) design pattern for its ba
 
 ---
 
-## 2. Project Dependency Direction
+## 2. Backend Layers
 
-- `Fixit.Domain`: Zero external project dependencies. Contains core entities, domain enums, and state transition invariants.
-- `Fixit.Shared`: Zero domain/infrastructure dependencies. Contains common API response wrappers, pagination models, and shared constants.
-- `Fixit.Applications`: Depends on `Fixit.Domain` and `Fixit.Shared`. Defines service contracts (`IAuthService`, `IReportService`, `IUserService`, `ITeamService`, `ICategoryService`, `INotificationService`, `IAuditService`, `IFileStorageService`) and implements business workflows.
-- `Fixit.Infrastructure`: Depends on `Fixit.Applications`, `Fixit.Domain`, and `Fixit.Shared`. Implements EF Core `FixitDbContext`, PostgreSQL migrations, database seeding, local/volume controlled file storage, and JWT/cryptographic services.
-- `Fixit.API`: Depends on `Fixit.Applications`, `Fixit.Infrastructure`, and `Fixit.Shared`. Configures dependency injection, environment variable validation, middleware, rate limiting, CORS, OpenAPI, and REST controllers.
+- `Fixit.Domain`: Has no outside project links. Holds database entities, enums, and workflow rules.
+- `Fixit.Shared`: Holds common API response wrappers, paging models, and shared constants.
+- `Fixit.Applications`: Uses `Domain` and `Shared`. Defines DTOs, custom errors, and service interfaces.
+- `Fixit.Infrastructure`: Uses `Applications`, `Domain`, and `Shared`. Handles PostgreSQL, EF Core migrations, seed data, file storage, and security services.
+- `Fixit.API`: Entry point for the server. Sets up controllers, `.env` checks, middleware, rate limits, CORS, and Swagger.
 
 ---
 
-## 3. Report Lifecycle & State Machine
+## 3. Report Status Workflow
 
-Reports progress through controlled state transitions enforced on the backend:
+The server controls how a report moves from one status to the next:
 
-- `Submitted` -> `UnderReview`, `Verified`, `Rejected`, `Duplicate`, `Withdrawn` (by owner)
-- `UnderReview` -> `Verified`, `AwaitingInformation`, `Rejected`, `Duplicate`, `Withdrawn` (by owner)
+- `Submitted` -> `UnderReview`, `Verified`, `Rejected`, `Duplicate`, `Withdrawn` (by resident)
+- `UnderReview` -> `Verified`, `AwaitingInformation`, `Rejected`, `Duplicate`, `Withdrawn` (by resident)
 - `AwaitingInformation` -> `UnderReview`, `Verified`, `Rejected`
 - `Verified` -> `Assigned`, `Rejected`, `Duplicate`
-- `Assigned` -> `InProgress`, `Assigned` (reassignment), `Verified`
+- `Assigned` -> `InProgress`, `Assigned` (reassigned), `Verified`
 - `InProgress` -> `Resolved`, `AwaitingInformation`, `Assigned`
 - `Resolved` -> `Reopened`
-- `Rejected` / `Duplicate` -> `Reopened` (Admin/Staff override)
+- `Rejected` / `Duplicate` -> `Reopened` (Admin or Staff)
 - `Reopened` -> `UnderReview`, `Verified`, `Assigned`
 
-Every status change creates an immutable `ReportStatusHistory` record, triggers a `Notification` to the submitting resident, and writes an `AuditLog` entry.
+Every status change saves a history record, sends a notification to the resident, and writes an audit log.
 
 ---
 
-## 4. Security Architecture
+## 4. Security Design
 
-1. **Environment-Driven Secrets:** `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_KEY`, `JWT_ISSUER`, and `JWT_AUDIENCE` are loaded from `.env` / environment variables and validated at startup.
-2. **Authentication:** PBKDF2-SHA512 salted password hashing, short-lived JWT access tokens (30 minutes), and database-backed rotating refresh tokens.
-3. **Authorization:** Role-based policies (`AdminOnly`, `StaffOrAdmin`, `WorkerOrStaffOrAdmin`, `AuthenticatedUser`) combined with resource-level checks ensuring residents can only view/modify their own reports and workers can only update tasks assigned to them or their team.
-4. **File Upload Verification:** Binary magic-byte inspection (`JPEG`, `PNG`, `WEBP`), 5 MB size cap, sanitized GUID naming, storage outside `wwwroot`, and authenticated retrieval via `/api/reports/{reportId}/photos/{photoId}/file`.
-
+1. **Environment Secrets:** Database settings and JWT keys come from `.env`. The server checks them before starting.
+2. **Authentication:** Uses PBKDF2-SHA512 password hashing, 30-minute JWT access tokens, and database refresh tokens.
+3. **Authorization:** Uses role policies (`AdminOnly`, `StaffOrAdmin`, `WorkerOrStaffOrAdmin`). Residents can only see their own reports. Workers can only update jobs assigned to them or their team.
+4. **Photo Uploads:** Checks file headers for `JPEG`, `PNG`, and `WEBP`. Limits files to 5 MB, renames them with GUIDs, and serves them through protected API routes.

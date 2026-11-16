@@ -13,8 +13,11 @@ public class FixitDbContextFactory : IDesignTimeDbContextFactory<FixitDbContext>
         var (connectionString, _, _, _) = EnvLoader.ValidateAndReadConfig();
 
         var optionsBuilder = new DbContextOptionsBuilder<FixitDbContext>();
-        optionsBuilder.UseNpgsql(connectionString, npgsql =>
-            npgsql.MigrationsAssembly(typeof(FixitDbContext).Assembly.FullName));
+        optionsBuilder
+            .UseNpgsql(connectionString, npgsql =>
+                npgsql.MigrationsAssembly(typeof(FixitDbContext).Assembly.FullName))
+            .ConfigureWarnings(warnings =>
+                warnings.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
 
         return new FixitDbContext(optionsBuilder.Options);
     }

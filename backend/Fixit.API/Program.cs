@@ -17,7 +17,7 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Load environment variables (.env) and validate required secrets
+// Load environment variables (.env) and validate required secrets
 EnvLoader.LoadDotEnvIfPresent(builder.Environment.ContentRootPath);
 var (connectionString, jwtKey, jwtIssuer, jwtAudience) = EnvLoader.ValidateAndReadConfig();
 
@@ -28,10 +28,14 @@ var storageRootPath = string.IsNullOrWhiteSpace(storagePathEnv)
 
 Directory.CreateDirectory(storageRootPath);
 
-// 2. Database & Infrastructure Services
+// Database & Infrastructure Services
 builder.Services.AddDbContext<FixitDbContext>(options =>
     options.UseNpgsql(connectionString, npgsql =>
-        npgsql.MigrationsAssembly(typeof(FixitDbContext).Assembly.FullName)));
+        npgsql.MigrationsAssembly(typeof(FixitDbContext).Assembly.FullName))
+           .ConfigureWarnings(warnings =>
+               warnings.Ignore(
+                   Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning,
+                   Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.ConnectionError)));
 
 var jwtSettings = new JwtSettings
 {
@@ -56,7 +60,7 @@ builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<IReportService, ReportService>();
 
-// 3. Authentication & Role-Based Authorization
+// Authentication & Role-Based Authorization
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -84,7 +88,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("WorkerOrStaffOrAdmin", policy =>
         policy.RequireRole(RoleNames.Administrator, RoleNames.MunicipalStaff, RoleNames.MaintenanceWorker));
 
-// 4. Rate Limiting
+// Rate Limiting
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -108,7 +112,7 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
-// 5. CORS Configuration
+// CORS Configuration
 var allowedOriginsRaw = Environment.GetEnvironmentVariable("ALLOWED_ORIGINS")
                         ?? "http://localhost:5173,https://localhost:5173";
 var allowedOrigins = allowedOriginsRaw
@@ -125,7 +129,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-// 6. Controllers, Validation & OpenAPI
+// Controllers, Validation & OpenAPI
 builder.Services
     .AddControllers()
     .AddJsonOptions(opts =>
@@ -164,7 +168,7 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        logger.LogWarning(ex, "Database migration/seeding deferred until PostgreSQL connection is available.");
+        logger.LogWarning("Database setup skipped because PostgreSQL is not reachable ({Message}). Start PostgreSQL and restart the API to run migrations and seed data.", ex.Message);
     }
 }
 
