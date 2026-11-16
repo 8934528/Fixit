@@ -104,6 +104,8 @@ else
     private string _statusFilter = string.Empty;
     private bool _loading = true;
 
+    private const int PageSize = 5;
+
     protected override async Task OnInitializedAsync()
     {
         await LoadPageAsync(1);
@@ -114,7 +116,7 @@ else
         _loading = true;
         try
         {
-            _result = await Api.GetMyReportsAsync(_search, _statusFilter, page, 8);
+            _result = await Api.GetMyReportsAsync(_search, _statusFilter, page, PageSize);
         }
         catch (Exception ex)
         {

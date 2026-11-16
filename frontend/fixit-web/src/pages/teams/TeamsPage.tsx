@@ -5,7 +5,7 @@ import { EmptyState, LoadingState, PaginationBar } from '../../components/common
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
-const TEAMS_PAGE_SIZE = 4;
+const TEAMS_PAGE_SIZE = 8;
 
 export const TeamsPage: React.FC = () => {
   const { user, hasRole } = useAuth();

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { authApi } from '../../services/api';
+import fixitLogo from '../../assets/fixit-logo.png';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -45,12 +46,12 @@ export const LoginPage: React.FC = () => {
       <div className="card w-100" style={{ maxWidth: '460px' }}>
         <div className="card-body p-4">
           <div className="text-center mb-4">
-            <div
-              className="d-inline-flex align-items-center justify-content-center rounded mb-2"
-              style={{ width: 48, height: 48, backgroundColor: '#E88B32', color: '#252B2B' }}
-            >
-              <i className="bi bi-wrench-adjustable-circle-fill fs-3" />
-            </div>
+            <img
+              src={fixitLogo}
+              alt="Fixit Logo"
+              className="rounded mb-2"
+              style={{ width: 52, height: 52, objectFit: 'contain' }}
+            />
             <h1 className="h4 mb-1">Fixit Municipal Portal</h1>
             <p className="text-muted small mb-0">
               Community Issue Reporting & Operations Management
@@ -213,10 +214,18 @@ export const ForgotPasswordPage: React.FC = () => {
     >
       <div className="card w-100" style={{ maxWidth: '460px' }}>
         <div className="card-body p-4">
-          <h1 className="h5 mb-2">Account Password Recovery</h1>
-          <p className="text-muted small mb-3">
-            Enter your registered email address to request a password reset code.
-          </p>
+          <div className="text-center mb-3">
+            <img
+              src={fixitLogo}
+              alt="Fixit Logo"
+              className="rounded mb-2"
+              style={{ width: 48, height: 48, objectFit: 'contain' }}
+            />
+            <h1 className="h5 mb-1">Account Password Recovery</h1>
+            <p className="text-muted small mb-0">
+              Enter your registered email address to request a password reset code.
+            </p>
+          </div>
 
           {!resetTokenHint ? (
             <form onSubmit={handleRequestCode}>

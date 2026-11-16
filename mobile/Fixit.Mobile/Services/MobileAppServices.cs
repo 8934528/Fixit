@@ -256,7 +256,7 @@ public class MobileApiClient(HttpClient httpClient)
         string? search = null,
         string? status = null,
         int pageNumber = 1,
-        int pageSize = 10)
+        int pageSize = 5)
     {
         var qs = new List<string>
         {

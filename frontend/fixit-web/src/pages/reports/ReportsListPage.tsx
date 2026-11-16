@@ -20,7 +20,7 @@ import { CreateReportModal } from '../../components/modals/ReportActionModals';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
-const REPORTS_PAGE_SIZE = 5;
+const REPORTS_PAGE_SIZE = 8;
 
 export const ReportsListPage: React.FC = () => {
   const { hasRole } = useAuth();

@@ -441,7 +441,7 @@ export const notificationsApi = {
   getMy: (unreadOnly = false) =>
     request<NotificationItem[]>(`/notifications?unreadOnly=${unreadOnly}`),
 
-  getAdminList: (status?: NotificationDeliveryStatus | '', pageNumber = 1, pageSize = 20) => {
+  getAdminList: (status?: NotificationDeliveryStatus | '', pageNumber = 1, pageSize = 8) => {
     const qs = new URLSearchParams({
       pageNumber: String(pageNumber),
       pageSize: String(pageSize),

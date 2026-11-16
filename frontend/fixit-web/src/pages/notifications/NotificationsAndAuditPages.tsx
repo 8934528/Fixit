@@ -11,7 +11,7 @@ import { EmptyState, LoadingState, PaginationBar } from '../../components/common
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
-const MY_NOTIFICATIONS_PAGE_SIZE = 5;
+const MY_NOTIFICATIONS_PAGE_SIZE = 8;
 const ADMIN_DELIVERY_PAGE_SIZE = 8;
 const AUDIT_LOG_PAGE_SIZE = 8;
 

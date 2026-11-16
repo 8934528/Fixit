@@ -10,7 +10,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
-const CATEGORIES_PAGE_SIZE = 5;
+const CATEGORIES_PAGE_SIZE = 8;
 
 export const CategoriesPage: React.FC = () => {
   const { hasRole } = useAuth();

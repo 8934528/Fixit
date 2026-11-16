@@ -17,7 +17,7 @@ declare global {
   }
 }
 
-const MAP_LIST_PAGE_SIZE = 4;
+const MAP_LIST_PAGE_SIZE = 8;
 
 export const ReportMapPage: React.FC = () => {
   const { hasRole } = useAuth();

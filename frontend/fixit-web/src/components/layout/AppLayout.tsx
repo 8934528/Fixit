@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { notificationsApi } from '../../services/api';
 import type { RoleName } from '../../types/models';
+import fixitLogo from '../../assets/fixit-logo.png';
 
 interface NavItem {
   to: string;
@@ -94,17 +95,12 @@ export const AppLayout: React.FC = () => {
       <aside className={`fixit-sidebar ${sidebarOpen ? 'show' : ''}`}>
         <div className="fixit-sidebar-brand justify-content-between">
           <div className="d-flex align-items-center gap-2">
-            <span
-              className="d-inline-flex align-items-center justify-content-center rounded"
-              style={{
-                width: 32,
-                height: 32,
-                backgroundColor: '#E88B32',
-                color: '#252B2B',
-              }}
-            >
-              <i className="bi bi-wrench-adjustable-circle-fill fs-5" />
-            </span>
+            <img
+              src={fixitLogo}
+              alt="Fixit Logo"
+              className="rounded"
+              style={{ width: 32, height: 32, objectFit: 'contain' }}
+            />
             <span>FIXIT</span>
           </div>
           <button
