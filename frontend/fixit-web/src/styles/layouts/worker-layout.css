@@ -1,0 +1,103 @@
+/* Maintenance Worker Field-Operations Layout — Mobile-First Header + Bottom Bar */
+.worker-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--fixit-offwhite);
+}
+
+.worker-header {
+  background-color: var(--fixit-charcoal);
+  color: var(--fixit-offwhite);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  padding: 0.65rem 1rem;
+}
+
+.worker-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--fixit-offwhite);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.worker-desktop-nav {
+  background-color: var(--fixit-surface);
+  border-bottom: 1px solid var(--fixit-border);
+}
+
+.worker-tab-desktop {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.72rem 1rem;
+  color: var(--fixit-charcoal-muted);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.88rem;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.worker-tab-desktop:hover {
+  color: var(--fixit-charcoal);
+}
+
+.worker-tab-desktop.active {
+  color: var(--fixit-charcoal);
+  border-bottom-color: var(--fixit-orange);
+  font-weight: 600;
+}
+
+.worker-main {
+  flex: 1;
+  padding: 1.25rem 0 2rem;
+}
+
+/* Mobile Bottom Navigation Bar */
+.worker-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 62px;
+  background-color: var(--fixit-charcoal);
+  border-top: 1px solid rgba(247, 247, 244, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 1035;
+}
+
+.worker-bottom-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: rgba(247, 247, 244, 0.72);
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.25rem 0.5rem;
+  position: relative;
+}
+
+.worker-bottom-link i {
+  font-size: 1.18rem;
+  line-height: 1.15;
+}
+
+.worker-bottom-link.active {
+  color: var(--fixit-orange);
+  font-weight: 600;
+}
+
+@media (max-width: 991.98px) {
+  .worker-main {
+    padding: 1rem 0 5.25rem;
+  }
+}

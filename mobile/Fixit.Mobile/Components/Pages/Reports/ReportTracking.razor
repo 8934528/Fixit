@@ -1,5 +1,6 @@
 @page "/reports/{Id:guid}"
 @inject MobileApiClient Api
+@inject DeviceCapabilitiesService DeviceService
 @inject MobileToastService Toast
 @inject NavigationManager Nav
 
@@ -15,7 +16,7 @@ else
     var stageIdx = StatusPresentationHelper.GetTimelineStageIndex(_report.Status);
 
     <div class="d-flex align-items-center justify-content-between mb-2">
-        <a href="/my-reports" class="btn btn-sm btn-outline-charcoal">
+        <a href="@(Api.IsMaintenanceWorker ? "/" : "/my-reports")" class="btn btn-sm btn-outline-charcoal">
             <i class="bi bi-arrow-left me-1"></i>Back
         </a>
         <span class="fixit-badge @statusMeta.BadgeClass">
@@ -142,8 +143,42 @@ else
         </div>
     </div>
 
-    <!-- Add Additional Information or Withdraw -->
-    @if (StatusPresentationHelper.CanWithdraw(_report.Status))
+    <!-- Maintenance Worker Field Actions -->
+    @if (Api.IsMaintenanceWorker && _report.Status != "Resolved")
+    {
+        <div class="card mb-3">
+            <div class="card-header">Field Actions</div>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @if (_report.Status == "Assigned")
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="HandleAcknowledge">
+                            <i class="bi bi-check2-square me-1"></i>Acknowledge
+                        </button>
+                        <button type="button" class="btn btn-sm btn-orange" @onclick="HandleStartWork">
+                            <i class="bi bi-play-fill me-1"></i>Start Work
+                        </button>
+                    }
+                    <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="() => UploadFieldPhotoAsync(false)">
+                        <i class="bi bi-camera me-1"></i>Progress Photo
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="() => UploadFieldPhotoAsync(true)">
+                        <i class="bi bi-camera-fill me-1"></i>Resolution Photo
+                    </button>
+                </div>
+
+                <label class="form-label small fw-semibold">Completion Note</label>
+                <textarea class="form-control form-control-sm mb-2" rows="2" @bind="_completionNote"
+                          placeholder="Short summary of work completed..."></textarea>
+                <button type="button" class="btn btn-sm btn-orange w-100" @onclick="HandleCompleteTask">
+                    <i class="bi bi-check2-circle me-1"></i>Complete Task
+                </button>
+            </div>
+        </div>
+    }
+
+    <!-- Add Additional Information or Withdraw (Resident only) -->
+    @if (!Api.IsMaintenanceWorker && StatusPresentationHelper.CanWithdraw(_report.Status))
     {
         <div class="card mb-3">
             <div class="card-header">Provide Additional Information</div>
@@ -169,6 +204,7 @@ else
     private ReportDetailDto? _report;
     private Dictionary<Guid, string?> _photoDataUrls = new();
     private string _additionalInfo = string.Empty;
+    private string _completionNote = string.Empty;
     private bool _loading = true;
 
     protected override async Task OnParametersSetAsync()
@@ -226,6 +262,60 @@ else
         {
             Toast.ShowError("Cannot Withdraw", ex.Message);
         }
+    }
+
+    private async Task HandleAcknowledge()
+    {
+        if (_report is null) return;
+        try
+        {
+            _report = await Api.AcknowledgeAssignmentAsync(_report.Id);
+            Toast.ShowSuccess("Acknowledged", "Assignment acknowledged.");
+        }
+        catch (Exception ex) { Toast.ShowError("Error", ex.Message); }
+    }
+
+    private async Task HandleStartWork()
+    {
+        if (_report is null) return;
+        try
+        {
+            _report = await Api.UpdateStatusAsync(_report.Id, "InProgress", "Maintenance work started on site.");
+            Toast.ShowSuccess("Started", "Task is now In Progress.");
+        }
+        catch (Exception ex) { Toast.ShowError("Error", ex.Message); }
+    }
+
+    private async Task UploadFieldPhotoAsync(bool isResolution)
+    {
+        if (_report is null) return;
+        var photo = await DeviceService.CaptureCameraPhotoAsync() ?? await DeviceService.PickGalleryPhotoAsync();
+        if (photo is null) return;
+        try
+        {
+            var type = isResolution ? "Resolution" : "Progress";
+            await Api.UploadPhotosAsync(_report.Id, type, null, [photo]);
+            Toast.ShowSuccess("Uploaded", $"{type} photo uploaded.");
+            await LoadReportAsync();
+        }
+        catch (Exception ex) { Toast.ShowError("Upload Failed", ex.Message); }
+    }
+
+    private async Task HandleCompleteTask()
+    {
+        if (_report is null || string.IsNullOrWhiteSpace(_completionNote))
+        {
+            Toast.ShowError("Note Required", "Enter a short completion note first.");
+            return;
+        }
+        try
+        {
+            _report = await Api.UpdateStatusAsync(
+                _report.Id, "Resolved", _completionNote.Trim(), _completionNote.Trim());
+            _completionNote = string.Empty;
+            Toast.ShowSuccess("Completed", "Task marked as Resolved.");
+        }
+        catch (Exception ex) { Toast.ShowError("Error", ex.Message); }
     }
 }
 

@@ -1,0 +1,47 @@
+/* Maintenance Worker Field Operations */
+.worker-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (max-width: 767.98px) {
+  .worker-summary-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.worker-metric-tile {
+  background: var(--fixit-surface);
+  border: 1px solid var(--fixit-border);
+  border-radius: var(--fixit-radius);
+  padding: 0.7rem 0.75rem;
+  text-align: center;
+}
+
+.worker-metric-tile.accent {
+  border-color: var(--fixit-orange);
+  background-color: var(--fixit-orange-tint);
+}
+
+.worker-metric-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.worker-metric-label {
+  font-size: 0.74rem;
+  color: var(--fixit-charcoal-muted);
+  margin-top: 0.2rem;
+}
+
+.worker-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.worker-task-actions .btn {
+  min-height: 38px;
+}

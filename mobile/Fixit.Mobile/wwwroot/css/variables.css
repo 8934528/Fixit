@@ -1,0 +1,23 @@
+:root {
+    --fixit-charcoal: #252B2B;
+    --fixit-charcoal-light: #353D3D;
+    --fixit-charcoal-muted: #5A6262;
+    --fixit-orange: #E88B32;
+    --fixit-orange-hover: #D17822;
+    --fixit-orange-soft: rgba(232, 139, 50, 0.14);
+    --fixit-orange-tint: rgba(232, 139, 50, 0.07);
+    --fixit-offwhite: #F7F7F4;
+    --fixit-surface: #FFFFFF;
+    --fixit-border: #DDDCD6;
+    --fixit-muted-bg: #EAE9E4;
+    --fixit-radius: 7px;
+
+    --bs-primary: #E88B32;
+    --bs-primary-rgb: 232, 139, 50;
+    --bs-dark: #252B2B;
+    --bs-light: #F7F7F4;
+    --bs-body-bg: #F7F7F4;
+    --bs-body-color: #252B2B;
+    --bs-link-color: #252B2B;
+    --bs-link-hover-color: #E88B32;
+}

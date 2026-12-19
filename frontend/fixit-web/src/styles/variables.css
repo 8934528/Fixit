@@ -1,0 +1,39 @@
+:root {
+  /* Fixit Brand Palette */
+  --fixit-charcoal: #252B2B;
+  --fixit-charcoal-light: #353D3D;
+  --fixit-charcoal-muted: #5A6262;
+  --fixit-orange: #E88B32;
+  --fixit-orange-hover: #D17822;
+  --fixit-orange-soft: rgba(232, 139, 50, 0.14);
+  --fixit-orange-tint: rgba(232, 139, 50, 0.07);
+  --fixit-offwhite: #F7F7F4;
+  --fixit-surface: #FFFFFF;
+  --fixit-border: #DDDCD6;
+  --fixit-border-strong: #C6C5BD;
+  --fixit-muted-bg: #EAE9E4;
+
+  /* Radii & Shadows */
+  --fixit-radius: 7px;
+  --fixit-radius-sm: 5px;
+  --fixit-shadow-xs: 0 1px 2px rgba(37, 43, 43, 0.04);
+  --fixit-shadow-sm: 0 2px 8px rgba(37, 43, 43, 0.07);
+  --fixit-shadow-md: 0 8px 24px rgba(37, 43, 43, 0.12);
+
+  /* Typography */
+  --fixit-font: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Bootstrap Token Overrides */
+  --bs-primary: #E88B32;
+  --bs-primary-rgb: 232, 139, 50;
+  --bs-dark: #252B2B;
+  --bs-dark-rgb: 37, 43, 43;
+  --bs-light: #F7F7F4;
+  --bs-light-rgb: 247, 247, 244;
+  --bs-body-bg: #F7F7F4;
+  --bs-body-color: #252B2B;
+  --bs-link-color: #252B2B;
+  --bs-link-hover-color: #E88B32;
+  --bs-border-color: #DDDCD6;
+  --bs-focus-ring-color: rgba(232, 139, 50, 0.25);
+}

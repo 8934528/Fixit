@@ -35,6 +35,7 @@ export const ReportsListPage: React.FC = () => {
   const [data, setData] = useState<PagedResult<ReportSummary> | null>(null);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -142,53 +143,52 @@ export const ReportsListPage: React.FC = () => {
   };
 
   const pageTitle = isWorkerOnly
-    ? 'Assigned Maintenance Tasks'
+    ? 'Assigned Tasks'
     : isResidentOnly
-    ? 'My Submitted Reports'
-    : 'Community Reports Management';
-
-  const pageSubtitle = isWorkerOnly
-    ? 'View and update field maintenance tasks assigned to you or your maintenance squad.'
-    : isResidentOnly
-    ? 'Track the progress of community infrastructure issues you have reported.'
-    : 'Search, filter, assign, verify, and monitor reported community issues.';
+    ? 'My Reports'
+    : 'All Reports';
 
   return (
     <div>
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <div>
-          <h1 className="mb-1">{pageTitle}</h1>
-          <p className="text-muted small mb-0">{pageSubtitle}</p>
-        </div>
-        <div className="d-flex gap-2">
+      <div className="fixit-page-header">
+        <h1 className="mb-0">{pageTitle}</h1>
+        <div className="d-flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-charcoal"
+            onClick={() => setShowAdvancedFilters((prev) => !prev)}
+          >
+            <i className="bi bi-sliders me-1" />
+            {showAdvancedFilters ? 'Hide Filters' : 'More Filters'}
+          </button>
           {isStaffOrAdmin && (
             <button
               type="button"
-              className="btn btn-outline-charcoal"
+              className="btn btn-sm btn-outline-charcoal"
               onClick={handleExportCsv}
               title="Export filtered reports to CSV"
             >
-              <i className="bi bi-download me-1" /> Export
+              <i className="bi bi-download me-1" /> Export CSV
             </button>
           )}
           {canCreateReport && (
             <button
               type="button"
-              className="btn btn-orange"
+              className="btn btn-sm btn-orange"
               onClick={() => setCreateOpen(true)}
             >
-              <i className="bi bi-plus-lg me-1" /> Create
+              <i className="bi bi-plus-lg me-1" /> Log Report
             </button>
           )}
         </div>
       </div>
 
-      {/* Filter Panel Card */}
+      {/* Compact Filter Bar */}
       <div className="card mb-3">
-        <form onSubmit={handleSearchSubmit} className="card-body">
-          <div className="row g-2">
-            <div className={isStaffOrAdmin ? 'col-md-4' : 'col-md-6'}>
-              <div className="input-group">
+        <form onSubmit={handleSearchSubmit} className="card-body py-2">
+          <div className="row g-2 align-items-center">
+            <div className="col-md-4">
+              <div className="input-group input-group-sm">
                 <span className="input-group-text bg-light">
                   <i className="bi bi-search" />
                 </span>
@@ -201,9 +201,9 @@ export const ReportsListPage: React.FC = () => {
                 />
               </div>
             </div>
-            <div className="col-sm-6 col-md-2">
+            <div className="col-6 col-md-2">
               <select
-                className="form-select"
+                className="form-select form-select-sm"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ReportStatus | '')}
               >
@@ -220,9 +220,22 @@ export const ReportsListPage: React.FC = () => {
                 <option value="Reopened">Reopened</option>
               </select>
             </div>
-            <div className="col-sm-6 col-md-2">
+            <div className="col-6 col-md-2">
               <select
-                className="form-select"
+                className="form-select form-select-sm"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as ReportPriority | '')}
+              >
+                <option value="">All Priorities</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+                <option value="Critical">Critical</option>
+              </select>
+            </div>
+            <div className="col-6 col-md-2">
+              <select
+                className="form-select form-select-sm"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
               >
@@ -234,93 +247,13 @@ export const ReportsListPage: React.FC = () => {
                 ))}
               </select>
             </div>
-            <div className="col-sm-6 col-md-2">
-              <select
-                className="form-select"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as ReportPriority | '')}
-              >
-                <option value="">All Priorities</option>
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-                <option value="Critical">Critical</option>
-              </select>
-            </div>
-            {isStaffOrAdmin && (
-              <div className="col-sm-6 col-md-2">
-                <select
-                  className="form-select"
-                  value={assignedTeamId}
-                  onChange={(e) => setAssignedTeamId(e.target.value)}
-                >
-                  <option value="">All Teams</option>
-                  {teams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            <div className="col-sm-6 col-md-3">
-              <input
-                type="text"
-                className="form-control"
-                value={areaOrWard}
-                onChange={(e) => setAreaOrWard(e.target.value)}
-                placeholder="Filter by Ward / Area..."
-              />
-            </div>
-            <div className="col-6 col-md-2">
-              <input
-                type="date"
-                className="form-control"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                title="From submission date"
-              />
-            </div>
-            <div className="col-6 col-md-2">
-              <input
-                type="date"
-                className="form-control"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                title="To submission date"
-              />
-            </div>
-            <div className="col-6 col-md-3">
-              <div className="input-group">
-                <select
-                  className="form-select"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                >
-                  <option value="SubmittedAtUtc">Sort: Date</option>
-                  <option value="Priority">Sort: Priority</option>
-                  <option value="Status">Sort: Status</option>
-                  <option value="ReferenceNumber">Sort: Ref #</option>
-                </select>
-                <button
-                  type="button"
-                  className="btn btn-outline-charcoal"
-                  onClick={() => setSortDesc((prev) => !prev)}
-                  title={sortDesc ? 'Descending' : 'Ascending'}
-                  aria-label="Toggle sort direction"
-                >
-                  <i className={`bi ${sortDesc ? 'bi-sort-down' : 'bi-sort-up'}`} />
-                </button>
-              </div>
-            </div>
-            <div className="col-6 col-md-2 d-flex gap-2">
-              <button type="submit" className="btn btn-charcoal flex-grow-1">
-                Filter
+            <div className="col-6 col-md-2 d-flex gap-1">
+              <button type="submit" className="btn btn-sm btn-charcoal flex-grow-1">
+                Apply
               </button>
               <button
                 type="button"
-                className="btn btn-outline-charcoal"
+                className="btn btn-sm btn-outline-charcoal"
                 onClick={handleResetFilters}
                 title="Clear filters"
                 aria-label="Clear filters"
@@ -329,6 +262,77 @@ export const ReportsListPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {showAdvancedFilters && (
+            <div className="row g-2 mt-2 pt-2 border-top align-items-center">
+              {isStaffOrAdmin && (
+                <div className="col-sm-6 col-md-3">
+                  <select
+                    className="form-select form-select-sm"
+                    value={assignedTeamId}
+                    onChange={(e) => setAssignedTeamId(e.target.value)}
+                  >
+                    <option value="">All Teams</option>
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="col-sm-6 col-md-3">
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  value={areaOrWard}
+                  onChange={(e) => setAreaOrWard(e.target.value)}
+                  placeholder="Ward / Area..."
+                />
+              </div>
+              <div className="col-6 col-md-2">
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  title="From date"
+                />
+              </div>
+              <div className="col-6 col-md-2">
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  title="To date"
+                />
+              </div>
+              <div className="col-12 col-md-2">
+                <div className="input-group input-group-sm">
+                  <select
+                    className="form-select"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                  >
+                    <option value="SubmittedAtUtc">Date</option>
+                    <option value="Priority">Priority</option>
+                    <option value="Status">Status</option>
+                    <option value="ReferenceNumber">Ref #</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-outline-charcoal"
+                    onClick={() => setSortDesc((prev) => !prev)}
+                    title={sortDesc ? 'Descending' : 'Ascending'}
+                    aria-label="Toggle sort direction"
+                  >
+                    <i className={`bi ${sortDesc ? 'bi-sort-down' : 'bi-sort-up'}`} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </form>
       </div>
 

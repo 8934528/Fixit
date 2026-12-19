@@ -170,6 +170,11 @@ public class MobileApiClient(HttpClient httpClient)
 
     public bool IsAuthenticated => CurrentUser is not null;
 
+    public bool IsMaintenanceWorker =>
+        CurrentUser?.Roles.Contains("MaintenanceWorker", StringComparer.OrdinalIgnoreCase) == true &&
+        CurrentUser?.Roles.Contains("Administrator", StringComparer.OrdinalIgnoreCase) != true &&
+        CurrentUser?.Roles.Contains("MunicipalStaff", StringComparer.OrdinalIgnoreCase) != true;
+
     public async Task<UserProfileDto> LoginAsync(string email, string password)
     {
         var response = await httpClient.PostAsJsonAsync("auth/login", new { email, password });
@@ -344,6 +349,57 @@ public class MobileApiClient(HttpClient httpClient)
             JsonContent.Create(new { reason }));
 
         await UnwrapResponseAsync<object?>(response);
+    }
+
+    public async Task<ReportDetailDto> AcknowledgeAssignmentAsync(Guid reportId)
+    {
+        var response = await SendAuthorizedAsync(HttpMethod.Post, $"reports/{reportId}/acknowledge");
+        return await UnwrapResponseAsync<ReportDetailDto>(response);
+    }
+
+    public async Task<ReportDetailDto> UpdateStatusAsync(
+        Guid reportId,
+        string status,
+        string notes,
+        string? resolutionNotes = null,
+        bool isPublic = true)
+    {
+        var response = await SendAuthorizedAsync(
+            HttpMethod.Patch,
+            $"reports/{reportId}/status",
+            JsonContent.Create(new
+            {
+                status,
+                notes,
+                resolutionNotes,
+                isPublic
+            }));
+
+        return await UnwrapResponseAsync<ReportDetailDto>(response);
+    }
+
+    public async Task<List<ReportPhotoDto>> UploadPhotosAsync(
+        Guid reportId,
+        string photoType,
+        string? caption,
+        IReadOnlyList<SelectedPhotoFile> photos)
+    {
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent(photoType), "photoType");
+        if (!string.IsNullOrWhiteSpace(caption))
+        {
+            form.Add(new StringContent(caption), "caption");
+        }
+
+        foreach (var photo in photos)
+        {
+            var byteContent = new ByteArrayContent(photo.Bytes);
+            byteContent.Headers.ContentType = new MediaTypeHeaderValue(photo.ContentType);
+            form.Add(byteContent, "files", photo.FileName);
+        }
+
+        var response = await SendAuthorizedAsync(HttpMethod.Post, $"reports/{reportId}/photos", form);
+        return await UnwrapResponseAsync<List<ReportPhotoDto>>(response);
     }
 
     public async Task<string?> GetPhotoDataUrlAsync(string downloadUrl)

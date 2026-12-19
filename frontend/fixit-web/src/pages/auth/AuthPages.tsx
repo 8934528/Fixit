@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { authApi } from '../../services/api';
+import { getRoleHomeRoute } from '../../config/navigation';
 import fixitLogo from '../../assets/fixit-logo.png';
+import '../../styles/pages/auth.css';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -21,11 +23,7 @@ export const LoginPage: React.FC = () => {
     try {
       const profile = await login(email.trim(), password);
       showToast('Welcome', `Signed in as ${profile.fullName}.`, 'success');
-      if (profile.roles.includes('Resident') && profile.roles.length === 1) {
-        navigate('/reports');
-      } else {
-        navigate('/dashboard');
-      }
+      navigate(getRoleHomeRoute(profile.roles));
     } catch (err) {
       showToast('Login Failed', err instanceof Error ? err.message : 'Invalid credentials', 'error');
     } finally {
@@ -180,7 +178,7 @@ export const RegisterPage: React.FC = () => {
         `Welcome, ${profile.fullName}! You can now submit and track community reports.`,
         'success'
       );
-      navigate('/reports');
+      navigate(getRoleHomeRoute(profile.roles));
     } catch (err) {
       showToast(
         'Registration Failed',

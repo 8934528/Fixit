@@ -1,6 +1,7 @@
 @page "/"
 @inject MobileApiClient Api
 @inject OfflineDraftService DraftService
+@inject MobileToastService Toast
 @inject NavigationManager Nav
 
 @if (!Api.IsAuthenticated)
@@ -10,7 +11,7 @@
              style="width: 56px; height: 56px; object-fit: contain;" />
         <h1 class="h5 fw-bold mb-2">Welcome to Fixit</h1>
         <p class="text-muted small mb-4">
-            Report community infrastructure issues, upload photographs, capture GPS locations, and track municipal repairs in real time.
+            Report community issues and track municipal repairs.
         </p>
         <div class="d-grid gap-2">
             <a href="/login" class="btn btn-orange">
@@ -22,30 +23,113 @@
         </div>
     </div>
 }
+else if (Api.IsMaintenanceWorker)
+{
+    <!-- Maintenance Worker Field-Operations Home -->
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h1 class="h5 fw-bold mb-0">My Tasks</h1>
+        <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="LoadDataAsync">
+            <i class="bi bi-arrow-clockwise"></i>
+        </button>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-4">
+            <div class="card text-center h-100">
+                <div class="card-body p-2">
+                    <div class="fs-5 fw-bold">@_activeTasks.Count</div>
+                    <div class="small text-muted">Active</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card text-center h-100">
+                <div class="card-body p-2">
+                    <div class="fs-5 fw-bold" style="color: #E88B32;">@_inProgressCount</div>
+                    <div class="small text-muted">In Progress</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card text-center h-100">
+                <div class="card-body p-2">
+                    <div class="fs-5 fw-bold">@_overdueCount</div>
+                    <div class="small text-muted">Overdue</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (_loading)
+    {
+        <div class="card p-4 text-center small text-muted">
+            <span class="spinner-border spinner-border-sm me-2"></span>Loading tasks...
+        </div>
+    }
+    else if (_activeTasks.Count == 0)
+    {
+        <div class="card p-4 text-center small text-muted">
+            <i class="bi bi-check2-circle fs-2 d-block mb-2" style="color: #E88B32;"></i>
+            No active assignments.
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-2">
+            @foreach (var task in _activeTasks)
+            {
+                var meta = StatusPresentationHelper.GetStatusMeta(task.Status);
+                <div class="card">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold small">@task.ReferenceNumber</span>
+                            <span class="fixit-badge @meta.BadgeClass">
+                                <i class="bi @meta.IconClass"></i> @meta.Label
+                            </span>
+                        </div>
+                        <div class="fw-semibold mb-1">@task.Title</div>
+                        <div class="small text-muted mb-2">
+                            <div><i class="bi bi-tag me-1"></i>@task.CategoryName · @task.Priority</div>
+                            <div class="text-truncate"><i class="bi bi-geo-alt me-1"></i>@task.AddressDescription</div>
+                        </div>
+                        <div class="d-flex gap-2 pt-2 border-top">
+                            @if (task.Status == "Assigned")
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="() => QuickAckAsync(task)">
+                                    Acknowledge
+                                </button>
+                                <button type="button" class="btn btn-sm btn-orange" @onclick="() => QuickStartAsync(task)">
+                                    Start Work
+                                </button>
+                            }
+                            <a href="/reports/@task.Id" class="btn btn-sm btn-charcoal ms-auto">Open</a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
 else
 {
-    <!-- Welcome & Quick Action -->
+    <!-- Resident Community Portal Home -->
     <div class="card mb-3" style="background-color: #252B2B; color: #F7F7F4;">
         <div class="card-body">
-            <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="d-flex align-items-center justify-content-between mb-3">
                 <div>
-                    <div class="small text-white-50">Resident Portal</div>
-                    <h1 class="h5 fw-bold text-white mb-0">Hello, @Api.CurrentUser?.FullName</h1>
+                    <h1 class="h5 fw-bold text-white mb-0">Welcome, @Api.CurrentUser?.FullName</h1>
+                    @if (!string.IsNullOrWhiteSpace(Api.CurrentUser?.ResidentialArea))
+                    {
+                        <div class="small text-white-50">@Api.CurrentUser.ResidentialArea</div>
+                    }
                 </div>
-                <span class="fixit-badge fixit-badge-orange">
-                    <i class="bi bi-geo-alt-fill"></i> @(Api.CurrentUser?.ResidentialArea ?? "Community")
-                </span>
             </div>
-            <p class="small text-white-50 mb-3">
-                Spotted a pothole, broken streetlight, or water leak? Submit a geo-tagged report in seconds.
-            </p>
             <a href="/submit-report" class="btn btn-orange w-100">
-                <i class="bi bi-camera-fill me-1"></i> Submit a Community Report
+                <i class="bi bi-plus-circle-fill me-1"></i> Report an Issue
             </a>
         </div>
     </div>
 
-    <!-- Summary Counters -->
     <div class="row g-2 mb-3">
         <div class="col-4">
             <div class="card text-center h-100">
@@ -79,34 +163,28 @@ else
             <div class="card-body py-2 d-flex align-items-center justify-content-between">
                 <div class="small">
                     <i class="bi bi-cloud-slash me-1" style="color: #E88B32;"></i>
-                    <strong>@_drafts.Count Offline Draft(s)</strong> saved locally and awaiting submission.
+                    <strong>@_drafts.Count</strong> saved offline draft(s)
                 </div>
                 <a href="/submit-report" class="btn btn-sm btn-outline-charcoal">Resume</a>
             </div>
         </div>
     }
 
-    <!-- Recent Report Activity -->
     <div class="card mb-3">
         <div class="card-header d-flex align-items-center justify-content-between">
-            <span>
-                <i class="bi bi-clock-history me-1" style="color: #E88B32;"></i>
-                Recent Report Activity
-            </span>
+            <span>Recent Reports</span>
             <a href="/my-reports" class="small text-decoration-none">View All</a>
         </div>
         <div class="card-body p-0">
             @if (_loading)
             {
                 <div class="p-3 text-center small text-muted">
-                    <span class="spinner-border spinner-border-sm me-2"></span> Loading activity...
+                    <span class="spinner-border spinner-border-sm me-2"></span>Loading...
                 </div>
             }
             else if (_recentReports.Count == 0)
             {
-                <div class="p-3 text-center small text-muted">
-                    You have not submitted any community reports yet.
-                </div>
+                <div class="p-3 text-center small text-muted">No reports submitted yet.</div>
             }
             else
             {
@@ -123,7 +201,7 @@ else
                             </div>
                             <div class="fw-semibold small text-truncate">@item.Title</div>
                             <div class="small text-muted d-flex justify-content-between mt-1">
-                                <span><i class="bi bi-tag me-1"></i>@item.CategoryName</span>
+                                <span>@item.CategoryName</span>
                                 <span>@item.SubmittedAtUtc.ToLocalTime().ToString("dd MMM yyyy")</span>
                             </div>
                         </a>
@@ -133,13 +211,9 @@ else
         </div>
     </div>
 
-    <!-- Recent Notifications -->
     <div class="card">
         <div class="card-header d-flex align-items-center justify-content-between">
-            <span>
-                <i class="bi bi-bell me-1" style="color: #E88B32;"></i>
-                Recent Notifications
-            </span>
+            <span>Recent Notifications</span>
             <a href="/notifications" class="small text-decoration-none">All Alerts</a>
         </div>
         <div class="card-body p-0">
@@ -168,7 +242,9 @@ else
     private int _totalCount;
     private int _inProgressCount;
     private int _resolvedCount;
+    private int _overdueCount;
     private List<ReportSummaryDto> _recentReports = [];
+    private List<ReportSummaryDto> _activeTasks = [];
     private List<NotificationDto> _notifications = [];
     private List<OfflineReportDraft> _drafts = [];
 
@@ -176,13 +252,18 @@ else
     {
         await Api.InitializeAsync();
         _drafts = DraftService.GetDrafts();
+        await LoadDataAsync();
+    }
 
+    private async Task LoadDataAsync()
+    {
         if (!Api.IsAuthenticated)
         {
             _loading = false;
             return;
         }
 
+        _loading = true;
         try
         {
             var page = await Api.GetMyReportsAsync(pageNumber: 1, pageSize: 50);
@@ -190,8 +271,9 @@ else
             _inProgressCount = page.Items.Count(r =>
                 r.Status is "UnderReview" or "Verified" or "Assigned" or "InProgress" or "AwaitingInformation");
             _resolvedCount = page.Items.Count(r => r.Status == "Resolved");
+            _overdueCount = page.Items.Count(r => r.IsOverdue && r.Status != "Resolved");
+            _activeTasks = page.Items.Where(r => r.Status is not "Resolved" and not "Rejected" and not "Withdrawn").ToList();
             _recentReports = page.Items.Take(4).ToList();
-
             _notifications = await Api.GetNotificationsAsync();
         }
         catch
@@ -201,6 +283,34 @@ else
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task QuickAckAsync(ReportSummaryDto task)
+    {
+        try
+        {
+            await Api.AcknowledgeAssignmentAsync(task.Id);
+            Toast.ShowSuccess("Acknowledged", $"{task.ReferenceNumber} acknowledged.");
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Error", ex.Message);
+        }
+    }
+
+    private async Task QuickStartAsync(ReportSummaryDto task)
+    {
+        try
+        {
+            await Api.UpdateStatusAsync(task.Id, "InProgress", "Maintenance work started on site.");
+            Toast.ShowSuccess("Started", $"{task.ReferenceNumber} is now In Progress.");
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Error", ex.Message);
         }
     }
 }

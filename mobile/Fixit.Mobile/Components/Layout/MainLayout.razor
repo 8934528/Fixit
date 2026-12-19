@@ -5,28 +5,9 @@
 @implements IDisposable
 
 <div class="mobile-shell">
-    <header class="mobile-topbar">
-        <div class="d-flex align-items-center gap-2">
-            <img src="fixit-logo.png" alt="Fixit Logo" class="rounded" style="width: 30px; height: 30px; object-fit: contain;" />
-            <span class="fw-bold">FIXIT</span>
-        </div>
-
-        @if (Api.IsAuthenticated)
-        {
-            <div class="d-flex align-items-center gap-2">
-                <a href="/notifications" class="btn btn-sm text-light" title="Notifications" aria-label="Notifications">
-                    <i class="bi bi-bell"></i>
-                </a>
-                <a href="/profile" class="btn btn-sm text-light" title="Profile" aria-label="Profile">
-                    <i class="bi bi-person-circle"></i>
-                </a>
-            </div>
-        }
-    </header>
-
     @if (!string.IsNullOrWhiteSpace(_toastMessage))
     {
-        <div class="px-3 pt-2 position-sticky" style="top: 56px; z-index: 1080;">
+        <div class="px-3 pt-2 position-sticky" style="top: 0; z-index: 1080;">
             <div class="card p-2 shadow-sm">
                 <div class="d-flex align-items-center justify-content-between">
                     <div class="small">
@@ -46,27 +27,49 @@
 
     @if (Api.IsAuthenticated)
     {
-        <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
-            <NavLink class="mobile-tab-link" href="/" Match="NavLinkMatch.All">
-                <i class="bi bi-house-door"></i>
-                <span>Home</span>
-            </NavLink>
-            <NavLink class="mobile-tab-link" href="/submit-report">
-                <i class="bi bi-plus-circle-fill"></i>
-                <span>Report</span>
-            </NavLink>
-            <NavLink class="mobile-tab-link" href="/my-reports">
-                <i class="bi bi-card-checklist"></i>
-                <span>My Reports</span>
-            </NavLink>
-            <NavLink class="mobile-tab-link" href="/notifications">
-                <i class="bi bi-bell"></i>
-                <span>Alerts</span>
-            </NavLink>
-            <NavLink class="mobile-tab-link" href="/profile">
-                <i class="bi bi-person"></i>
-                <span>Profile</span>
-            </NavLink>
+        <nav class="mobile-bottom-nav @(Api.IsMaintenanceWorker ? "mobile-bottom-nav-4" : "mobile-bottom-nav-5")" aria-label="Mobile Navigation">
+            @if (Api.IsMaintenanceWorker)
+            {
+                <NavLink class="mobile-tab-link" href="/" Match="NavLinkMatch.All">
+                    <i class="bi bi-tools"></i>
+                    <span class="mobile-tab-label">My Tasks</span>
+                </NavLink>
+                <NavLink class="mobile-tab-link" href="/worker/completed">
+                    <i class="bi bi-check2-circle"></i>
+                    <span class="mobile-tab-label">Completed</span>
+                </NavLink>
+                <NavLink class="mobile-tab-link" href="/notifications">
+                    <i class="bi bi-bell"></i>
+                    <span class="mobile-tab-label">Notifications</span>
+                </NavLink>
+                <NavLink class="mobile-tab-link" href="/profile">
+                    <i class="bi bi-person-circle"></i>
+                    <span class="mobile-tab-label">My Profile</span>
+                </NavLink>
+            }
+            else
+            {
+                <NavLink class="mobile-tab-link" href="/" Match="NavLinkMatch.All">
+                    <i class="bi bi-house-door"></i>
+                    <span class="mobile-tab-label">Home</span>
+                </NavLink>
+                <NavLink class="mobile-tab-link" href="/my-reports">
+                    <i class="bi bi-card-checklist"></i>
+                    <span class="mobile-tab-label">My Reports</span>
+                </NavLink>
+                <NavLink class="mobile-tab-link mobile-tab-link-report" href="/submit-report">
+                    <i class="bi bi-plus-circle-fill"></i>
+                    <span class="mobile-tab-label">Report an Issue</span>
+                </NavLink>
+                <NavLink class="mobile-tab-link" href="/notifications">
+                    <i class="bi bi-bell"></i>
+                    <span class="mobile-tab-label">Notifications</span>
+                </NavLink>
+                <NavLink class="mobile-tab-link" href="/profile">
+                    <i class="bi bi-person-circle"></i>
+                    <span class="mobile-tab-label">My Profile</span>
+                </NavLink>
+            }
         </nav>
     }
 </div>

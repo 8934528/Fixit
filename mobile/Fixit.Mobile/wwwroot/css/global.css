@@ -1,0 +1,105 @@
+html, body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: var(--fixit-offwhite);
+    color: var(--fixit-charcoal);
+    margin: 0;
+    padding: 0;
+}
+
+.status-bar-safe-area {
+    display: none;
+}
+
+@supports (-webkit-touch-callout: none) {
+    .status-bar-safe-area {
+        display: flex;
+        position: sticky;
+        top: 0;
+        height: env(safe-area-inset-top);
+        background-color: var(--fixit-charcoal);
+        width: 100%;
+        z-index: 1050;
+    }
+}
+
+.card,
+.fixit-card {
+    border-radius: var(--fixit-radius) !important;
+    border: 1px solid var(--fixit-border);
+    background-color: var(--fixit-surface);
+    box-shadow: 0 1px 2px rgba(37, 43, 43, 0.05);
+}
+
+.card-header {
+    background-color: var(--fixit-surface);
+    border-bottom: 1px solid var(--fixit-border);
+    border-top-left-radius: var(--fixit-radius) !important;
+    border-top-right-radius: var(--fixit-radius) !important;
+    padding: 0.72rem 0.95rem;
+    font-weight: 600;
+}
+
+.btn {
+    border-radius: var(--fixit-radius);
+    font-weight: 500;
+}
+
+.btn-orange {
+    background-color: var(--fixit-orange) !important;
+    border-color: var(--fixit-orange) !important;
+    color: var(--fixit-charcoal) !important;
+    font-weight: 600;
+}
+
+.btn-orange:hover, .btn-orange:focus {
+    background-color: var(--fixit-orange-hover) !important;
+    border-color: var(--fixit-orange-hover) !important;
+    color: var(--fixit-charcoal) !important;
+}
+
+.btn-charcoal {
+    background-color: var(--fixit-charcoal) !important;
+    border-color: var(--fixit-charcoal) !important;
+    color: var(--fixit-offwhite) !important;
+}
+
+.btn-outline-charcoal {
+    border: 1px solid var(--fixit-charcoal);
+    color: var(--fixit-charcoal);
+    background-color: transparent;
+}
+
+.btn-outline-charcoal:hover {
+    background-color: var(--fixit-charcoal);
+    color: var(--fixit-offwhite);
+}
+
+.form-control, .form-select {
+    border-radius: var(--fixit-radius);
+    border-color: var(--fixit-border);
+    color: var(--fixit-charcoal);
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--fixit-orange);
+    box-shadow: 0 0 0 0.2rem rgba(232, 139, 50, 0.2);
+}
+
+#blazor-error-ui {
+    background: var(--fixit-charcoal);
+    color: var(--fixit-offwhite);
+    bottom: 0;
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 2000;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}

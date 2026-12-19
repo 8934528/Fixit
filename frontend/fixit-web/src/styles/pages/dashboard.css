@@ -1,0 +1,33 @@
+/* Resident Welcome Banner */
+.resident-hero {
+  background-color: var(--fixit-charcoal);
+  color: var(--fixit-offwhite);
+  border-radius: var(--fixit-radius);
+  padding: 1.4rem 1.5rem;
+}
+
+.resident-hero h1 {
+  color: var(--fixit-offwhite);
+}
+
+/* Breakdown Bars */
+.breakdown-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+/* Activity Feed */
+.activity-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--fixit-border);
+}
+
+.activity-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}

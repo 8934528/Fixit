@@ -5,8 +5,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
 export const SettingsPage: React.FC = () => {
-  const { user, refreshProfile } = useAuth();
+  const { user, refreshProfile, logout, hasRole } = useAuth();
   const { showToast } = useToast();
+  const isAdmin = hasRole('Administrator');
 
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || '');
@@ -76,11 +77,15 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div>
-      <div className="mb-3">
-        <h1 className="mb-1">Profile & Account Settings</h1>
-        <p className="text-muted small mb-0">
-          Update your contact information, security credentials, and notification preferences.
-        </p>
+      <div className="fixit-page-header">
+        <h1 className="mb-0">{isAdmin ? 'Settings' : 'My Profile'}</h1>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-charcoal d-lg-none"
+          onClick={() => logout()}
+        >
+          <i className="bi bi-box-arrow-right me-1" /> Logout
+        </button>
       </div>
 
       <div className="row g-3">

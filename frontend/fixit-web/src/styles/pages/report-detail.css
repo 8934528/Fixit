@@ -1,0 +1,34 @@
+/* Report Detail & Field Task Detail */
+.report-comment-card {
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--fixit-radius);
+  border: 1px solid var(--fixit-border);
+  background-color: var(--fixit-offwhite);
+}
+
+.report-comment-card.internal {
+  background-color: var(--fixit-orange-tint);
+  border-left: 3px solid var(--fixit-orange);
+}
+
+.report-resolution-box {
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--fixit-radius);
+  border: 1px solid var(--fixit-orange);
+  background-color: var(--fixit-orange-tint);
+}
+
+.report-note-box {
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--fixit-radius);
+  border: 1px solid var(--fixit-border);
+  background-color: var(--fixit-offwhite);
+}
+
+.report-map-embed {
+  width: 100%;
+  height: 200px;
+  border-radius: var(--fixit-radius);
+  border: 1px solid var(--fixit-border);
+  overflow: hidden;
+}

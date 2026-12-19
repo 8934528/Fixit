@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { auditApi, notificationsApi } from '../../services/api';
 import type {
   AuditLogItem,
@@ -7,7 +7,12 @@ import type {
   NotificationItem,
   PagedResult,
 } from '../../types/models';
-import { EmptyState, LoadingState, PaginationBar } from '../../components/common/CommonUi';
+import {
+  EmptyState,
+  LoadingState,
+  NotificationList,
+  PaginationBar,
+} from '../../components/common/CommonUi';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
@@ -153,48 +158,8 @@ export const NotificationsPage: React.FC = () => {
           />
         ) : (
           <div className="card">
-            <div className="card-body d-flex flex-column gap-2">
-              {pagedMyItems.map((n) => (
-                <div
-                  key={n.id}
-                  className="card"
-                  style={{
-                    backgroundColor: n.isRead ? '#FFFFFF' : 'rgba(232, 139, 50, 0.06)',
-                  }}
-                >
-                  <div className="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <div>
-                      <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-                        {!n.isRead && (
-                          <span className="fixit-badge fixit-badge-orange">Unread</span>
-                        )}
-                        <span className="fw-semibold">{n.title}</span>
-                        {n.reportReferenceNumber && n.reportId && (
-                          <Link
-                            to={`/reports/${n.reportId}`}
-                            className="fixit-badge fixit-badge-soft-orange text-decoration-none"
-                          >
-                            {n.reportReferenceNumber}
-                          </Link>
-                        )}
-                        <span className="small text-muted">
-                          {new Date(n.createdAtUtc).toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="small">{n.message}</div>
-                    </div>
-                    {!n.isRead && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-charcoal"
-                        onClick={() => handleMarkRead(n.id)}
-                      >
-                        Mark Read
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+            <div className="card-body">
+              <NotificationList items={pagedMyItems} onMarkRead={handleMarkRead} />
             </div>
             <div className="card-body border-top py-2">
               <PaginationBar

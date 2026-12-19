@@ -1,0 +1,207 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--fixit-offwhite);
+  color: var(--fixit-charcoal);
+  font-family: var(--fixit-font);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, .h1 { font-size: 1.4rem; font-weight: 600; color: var(--fixit-charcoal); }
+h2, .h2 { font-size: 1.18rem; font-weight: 600; color: var(--fixit-charcoal); }
+h3, .h3 { font-size: 1.04rem; font-weight: 600; color: var(--fixit-charcoal); }
+h4, .h4, h5, .h5, h6, .h6 { font-size: 0.95rem; font-weight: 600; color: var(--fixit-charcoal); }
+
+/* Cards */
+.card,
+.fixit-card {
+  border-radius: var(--fixit-radius) !important;
+  border: 1px solid var(--fixit-border);
+  background-color: var(--fixit-surface);
+  box-shadow: var(--fixit-shadow-xs);
+}
+
+.card-header {
+  background-color: var(--fixit-surface);
+  border-bottom: 1px solid var(--fixit-border);
+  border-top-left-radius: var(--fixit-radius) !important;
+  border-top-right-radius: var(--fixit-radius) !important;
+  padding: 0.8rem 1.05rem;
+  font-weight: 600;
+}
+
+.card-body {
+  padding: 1.05rem;
+}
+
+/* Buttons */
+.btn {
+  border-radius: var(--fixit-radius);
+  font-weight: 500;
+  font-size: 0.875rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-primary,
+.btn-orange {
+  background-color: var(--fixit-orange) !important;
+  border-color: var(--fixit-orange) !important;
+  color: var(--fixit-charcoal) !important;
+  font-weight: 600;
+}
+
+.btn-primary:hover,
+.btn-orange:hover,
+.btn-primary:focus,
+.btn-orange:focus {
+  background-color: var(--fixit-orange-hover) !important;
+  border-color: var(--fixit-orange-hover) !important;
+  color: var(--fixit-charcoal) !important;
+}
+
+.btn-charcoal,
+.btn-dark {
+  background-color: var(--fixit-charcoal) !important;
+  border-color: var(--fixit-charcoal) !important;
+  color: var(--fixit-offwhite) !important;
+}
+
+.btn-charcoal:hover,
+.btn-dark:hover {
+  background-color: var(--fixit-charcoal-light) !important;
+  border-color: var(--fixit-charcoal-light) !important;
+  color: var(--fixit-offwhite) !important;
+}
+
+.btn-outline-charcoal {
+  background-color: transparent;
+  border: 1px solid var(--fixit-charcoal);
+  color: var(--fixit-charcoal);
+}
+
+.btn-outline-charcoal:hover {
+  background-color: var(--fixit-charcoal);
+  color: var(--fixit-offwhite);
+}
+
+.btn-soft-orange {
+  background-color: var(--fixit-orange-soft);
+  border: 1px solid var(--fixit-orange);
+  color: var(--fixit-charcoal);
+  font-weight: 600;
+}
+
+.btn-soft-orange:hover {
+  background-color: var(--fixit-orange);
+  color: var(--fixit-charcoal);
+}
+
+/* Form Controls */
+.form-control,
+.form-select {
+  border-radius: var(--fixit-radius);
+  border-color: var(--fixit-border);
+  color: var(--fixit-charcoal);
+  font-size: 0.9rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--fixit-orange);
+  box-shadow: 0 0 0 0.2rem rgba(232, 139, 50, 0.2);
+}
+
+.form-check-input:checked {
+  background-color: var(--fixit-orange);
+  border-color: var(--fixit-orange);
+}
+
+/* Pagination */
+.page-link {
+  color: var(--fixit-charcoal);
+  border-color: var(--fixit-border);
+}
+
+.page-link:hover {
+  color: var(--fixit-charcoal);
+  background-color: var(--fixit-offwhite);
+}
+
+.page-item.active .page-link {
+  background-color: var(--fixit-charcoal);
+  border-color: var(--fixit-charcoal);
+  color: var(--fixit-offwhite);
+}
+
+/* Modals */
+.fixit-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(37, 43, 43, 0.55);
+  z-index: 1055;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.fixit-modal-dialog {
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--fixit-surface);
+  border-radius: var(--fixit-radius);
+  border: 1px solid var(--fixit-border);
+  box-shadow: var(--fixit-shadow-md);
+}
+
+.fixit-modal-dialog-sm {
+  max-width: 440px;
+}
+
+/* Progress Bars */
+.fixit-bar-track {
+  height: 9px;
+  background-color: var(--fixit-muted-bg);
+  border-radius: var(--fixit-radius-sm);
+  overflow: hidden;
+}
+
+.fixit-bar-fill {
+  height: 100%;
+  background-color: var(--fixit-orange);
+  border-radius: var(--fixit-radius-sm);
+}
+
+.fixit-bar-fill-charcoal {
+  height: 100%;
+  background-color: var(--fixit-charcoal);
+  border-radius: var(--fixit-radius-sm);
+}
+
+/* Utilities */
+.fixit-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.fixit-accent-icon {
+  color: var(--fixit-orange);
+}
+
+.fixit-logo-img {
+  object-fit: contain;
+  border-radius: var(--fixit-radius-sm);
+}

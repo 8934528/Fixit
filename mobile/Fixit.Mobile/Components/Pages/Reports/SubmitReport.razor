@@ -5,80 +5,166 @@
 @inject MobileToastService Toast
 @inject NavigationManager Nav
 
-<div class="d-flex align-items-center justify-content-between mb-2">
-    <h1 class="h5 fw-bold mb-0">Submit a Community Report</h1>
-    <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="SaveOfflineDraft">
-        <i class="bi bi-save me-1"></i>Save Draft
-    </button>
-</div>
-
-@if (_savedDrafts.Count > 0)
+@if (_submittedReport is not null)
 {
-    <div class="card mb-3 p-2">
-        <div class="small fw-semibold mb-1">
-            <i class="bi bi-journal-bookmark me-1" style="color: #E88B32;"></i>
-            Saved Offline Drafts (@_savedDrafts.Count)
+    <div class="card p-4 text-center mt-2">
+        <i class="bi bi-check-circle-fill fs-1 mb-2" style="color: #E88B32;"></i>
+        <h1 class="h5 fw-bold mb-1">Report Submitted</h1>
+        <p class="small text-muted mb-3">Save your reference number to track progress.</p>
+        <div class="mb-4">
+            <span class="mobile-ref-box">@_submittedReport.ReferenceNumber</span>
         </div>
-        @foreach (var d in _savedDrafts)
-        {
-            <div class="d-flex align-items-center justify-content-between border-top pt-1 mt-1 small">
-                <span class="text-truncate">@d.Title (@d.SavedAtUtc.ToLocalTime().ToString("g"))</span>
-                <div class="d-flex gap-1">
-                    <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => LoadDraft(d)">Load</button>
-                    <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => RemoveDraft(d.DraftId)">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                </div>
+        <div class="d-grid gap-2">
+            <a href="/reports/@_submittedReport.Id" class="btn btn-orange">
+                <i class="bi bi-eye me-1"></i> View Report
+            </a>
+            <a href="/my-reports" class="btn btn-outline-charcoal">My Reports</a>
+            <button type="button" class="btn btn-outline-charcoal" @onclick="ResetForm">
+                Report Another Issue
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h1 class="h5 fw-bold mb-0">Report an Issue</h1>
+        <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="SaveOfflineDraft">
+            <i class="bi bi-save me-1"></i>Save Draft
+        </button>
+    </div>
+
+    @if (_savedDrafts.Count > 0)
+    {
+        <div class="card mb-3 p-2">
+            <div class="small fw-semibold mb-1">
+                <i class="bi bi-journal-bookmark me-1" style="color: #E88B32;"></i>
+                Saved Drafts (@_savedDrafts.Count)
             </div>
-        }
-    </div>
-}
-
-@if (_validationErrors.Count > 0)
-{
-    <div class="card mb-3 p-2">
-        <div class="small fw-bold mb-1">
-            <i class="bi bi-exclamation-octagon me-1" style="color: #E88B32;"></i>
-            Please correct the following:
-        </div>
-        <ul class="small mb-0 ps-3">
-            @foreach (var err in _validationErrors)
+            @foreach (var d in _savedDrafts)
             {
-                <li>@err</li>
+                <div class="d-flex align-items-center justify-content-between border-top pt-1 mt-1 small">
+                    <span class="text-truncate">@d.Title</span>
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => LoadDraft(d)">Load</button>
+                        <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => RemoveDraft(d.DraftId)">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
             }
-        </ul>
-    </div>
-}
-
-<div class="card mb-3">
-    <div class="card-body">
-        <div class="mb-3">
-            <label class="form-label small fw-semibold">1. Report Title *</label>
-            <input type="text" class="form-control" maxlength="160" @bind="_title"
-                   placeholder="e.g., Large pothole on Oxford Road" />
         </div>
+    }
 
-        <div class="mb-3">
-            <label class="form-label small fw-semibold">2. Report Category *</label>
-            <select class="form-select" @bind="_categoryId">
+    @if (_validationErrors.Count > 0)
+    {
+        <div class="card mb-3 p-2">
+            <div class="small fw-bold mb-1">
+                <i class="bi bi-exclamation-octagon me-1" style="color: #E88B32;"></i>
+                Please fix:
+            </div>
+            <ul class="small mb-0 ps-3">
+                @foreach (var err in _validationErrors)
+                {
+                    <li>@err</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <!-- SECTION A: Problem Details -->
+    <div class="card mb-3">
+        <div class="card-header d-flex align-items-center gap-2">
+            <span class="mobile-section-step">A</span>
+            <span>Problem Details</span>
+        </div>
+        <div class="card-body">
+            <label class="form-label small fw-semibold mb-2">Category *</label>
+            <div class="row g-2 mb-3">
                 @foreach (var cat in _categories)
                 {
-                    <option value="@cat.Id">@cat.Name</option>
+                    var selected = cat.Id == _categoryId;
+                    <div class="col-6">
+                        <button type="button"
+                                class="mobile-cat-card @(selected ? "selected" : "")"
+                                @onclick="() => SelectCategory(cat)">
+                            <span class="mobile-cat-icon">
+                                <i class="bi @GetCategoryIcon(cat.Code, cat.Name)"></i>
+                            </span>
+                            <span class="text-truncate">@cat.Name</span>
+                        </button>
+                    </div>
                 }
-            </select>
-        </div>
+            </div>
 
-        <div class="mb-3">
-            <label class="form-label small fw-semibold">3. Problem Description *</label>
-            <textarea class="form-control" rows="3" maxlength="3000" @bind="_description"
-                      placeholder="Describe the issue, severity, and any immediate hazards..."></textarea>
-        </div>
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Short Description *</label>
+                <textarea class="form-control" rows="3" maxlength="3000" @bind="_description"
+                          placeholder="Briefly describe the issue..."></textarea>
+            </div>
 
-        <!-- Photographs Section -->
-        <div class="mb-3">
-            <label class="form-label small fw-semibold">
-                4. Photographs (@_photos.Count / 5 max, JPG/PNG/WEBP, 5MB limit)
-            </label>
+            <div>
+                <label class="form-label small fw-semibold">Title (auto-generated, editable)</label>
+                <input type="text" class="form-control" maxlength="160"
+                       value="@EffectiveTitle"
+                       @oninput="OnTitleInput"
+                       placeholder="Generated automatically" />
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION B: Location -->
+    <div class="card mb-3">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <span class="mobile-section-step">B</span>
+                <span>Location</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="CaptureGpsAsync" disabled="@_capturingGps">
+                <i class="bi bi-crosshair me-1"></i>@(_capturingGps ? "Locating..." : "Use GPS")
+            </button>
+        </div>
+        <div class="card-body">
+            <div class="small text-muted mb-2">
+                <i class="bi bi-geo-alt-fill me-1" style="color: #E88B32;"></i>
+                @(_gpsMessage ?? "Capturing GPS coordinates...")
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label small text-muted mb-0">Latitude</label>
+                    <input type="number" step="any" class="form-control form-control-sm" @bind="_latitude" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small text-muted mb-0">Longitude</label>
+                    <input type="number" step="any" class="form-control form-control-sm" @bind="_longitude" />
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label small fw-semibold">Street Address or Landmark *</label>
+                <input type="text" class="form-control" @bind="_addressDescription"
+                       placeholder="e.g., 142 Oxford Road" />
+            </div>
+
+            <div>
+                <label class="form-label small fw-semibold">Ward / Suburb</label>
+                <input type="text" class="form-control" @bind="_areaOrWard"
+                       placeholder="e.g., Ward 12" />
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION C: Photographs -->
+    <div class="card mb-3">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <span class="mobile-section-step">C</span>
+                <span>Photographs</span>
+            </div>
+            <span class="small text-muted">@_photos.Count / 5</span>
+        </div>
+        <div class="card-body">
             <div class="d-flex gap-2 mb-2">
                 <button type="button" class="btn btn-sm btn-outline-charcoal flex-grow-1" @onclick="HandleCameraCapture">
                     <i class="bi bi-camera me-1"></i>Camera
@@ -109,66 +195,32 @@
                 </div>
             }
         </div>
-
-        <!-- GPS & Location Section -->
-        <div class="mb-3">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-                <label class="form-label small fw-semibold mb-0">5. GPS Coordinates *</label>
-                <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="CaptureGpsAsync" disabled="@_capturingGps">
-                    <i class="bi bi-crosshair me-1"></i>@(_capturingGps ? "Locating..." : "Capture GPS")
-                </button>
-            </div>
-            @if (!string.IsNullOrWhiteSpace(_gpsMessage))
-            {
-                <div class="small text-muted mb-2">@_gpsMessage</div>
-            }
-            <div class="row g-2">
-                <div class="col-6">
-                    <label class="form-label small text-muted mb-0">Latitude</label>
-                    <input type="number" step="any" class="form-control form-control-sm" @bind="_latitude" />
-                </div>
-                <div class="col-6">
-                    <label class="form-label small text-muted mb-0">Longitude</label>
-                    <input type="number" step="any" class="form-control form-control-sm" @bind="_longitude" />
-                </div>
-            </div>
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label small fw-semibold">6. Street Address / Landmark Description *</label>
-            <input type="text" class="form-control" @bind="_addressDescription"
-                   placeholder="e.g., Outside 142 Oxford Road, near traffic light" />
-        </div>
-
-        <div class="mb-3">
-            <label class="form-label small fw-semibold">7. Additional Location / Ward Info</label>
-            <input type="text" class="form-control" @bind="_areaOrWard"
-                   placeholder="e.g., Ward 12 - Rosebank" />
-        </div>
-
-        <button type="button" class="btn btn-orange w-100 py-2" disabled="@_submitting" @onclick="HandleSubmit">
-            @if (_submitting)
-            {
-                <span class="spinner-border spinner-border-sm me-2"></span>
-                <span>Submitting to Municipality...</span>
-            }
-            else
-            {
-                <i class="bi bi-send-check me-1"></i>
-                <span>Submit Report</span>
-            }
-        </button>
     </div>
-</div>
+
+    <button type="button" class="btn btn-orange w-100 py-2" disabled="@_submitting" @onclick="HandleSubmit">
+        @if (_submitting)
+        {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            <span>Submitting...</span>
+        }
+        else
+        {
+            <i class="bi bi-send-check me-1"></i>
+            <span>Submit Report</span>
+        }
+    </button>
+}
 
 @code {
     private List<CategoryDto> _categories = [];
     private List<OfflineReportDraft> _savedDrafts = [];
     private List<SelectedPhotoFile> _photos = [];
     private List<string> _validationErrors = [];
+    private ReportDetailDto? _submittedReport;
 
     private string? _activeDraftId;
-    private string _title = string.Empty;
+    private string _customTitle = string.Empty;
+    private bool _titleEdited;
     private Guid _categoryId;
     private string _description = string.Empty;
     private decimal _latitude = -26.146710m;
@@ -180,28 +232,64 @@
     private bool _capturingGps;
     private bool _submitting;
 
+    private string SelectedCategoryName =>
+        _categories.FirstOrDefault(c => c.Id == _categoryId)?.Name ?? string.Empty;
+
+    private string EffectiveTitle
+    {
+        get
+        {
+            if (_titleEdited) return _customTitle;
+            var addr = _addressDescription.Trim().Split(',')[0];
+            if (!string.IsNullOrWhiteSpace(SelectedCategoryName) && !string.IsNullOrWhiteSpace(addr))
+                return $"{SelectedCategoryName} — {addr}";
+            return SelectedCategoryName;
+        }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         _savedDrafts = DraftService.GetDrafts();
-        _areaOrWard = Api.CurrentUser?.ResidentialArea ?? "Ward 12 - Rosebank";
+        _areaOrWard = Api.CurrentUser?.ResidentialArea ?? string.Empty;
 
         try
         {
             _categories = await Api.GetCategoriesAsync();
-            if (_categories.Count > 0)
-            {
-                _categoryId = _categories[0].Id;
-            }
+            if (_categories.Count > 0) _categoryId = _categories[0].Id;
         }
         catch
         {
-            // Fallback category placeholder if offline while preparing draft
-            _categories =
-            [
-                new CategoryDto { Id = Guid.NewGuid(), Name = "Roads and potholes", Code = "ROADS" }
-            ];
+            _categories = [new CategoryDto { Id = Guid.NewGuid(), Name = "Roads and potholes", Code = "ROADS" }];
             _categoryId = _categories[0].Id;
         }
+
+        await CaptureGpsAsync();
+    }
+
+    private void SelectCategory(CategoryDto cat)
+    {
+        _categoryId = cat.Id;
+    }
+
+    private void OnTitleInput(ChangeEventArgs e)
+    {
+        _customTitle = e.Value?.ToString() ?? string.Empty;
+        _titleEdited = true;
+    }
+
+    private static string GetCategoryIcon(string? code, string? name)
+    {
+        var key = (code ?? name ?? "").ToUpperInvariant();
+        if (key.Contains("ROAD") || key.Contains("POTHOLE")) return "bi-cone-striped";
+        if (key.Contains("LIGHT")) return "bi-lightbulb";
+        if (key.Contains("WATER") || key.Contains("SANITATION")) return "bi-droplet";
+        if (key.Contains("DUMP")) return "bi-trash3";
+        if (key.Contains("DRAIN")) return "bi-water";
+        if (key.Contains("FACILIT")) return "bi-building";
+        if (key.Contains("TREE")) return "bi-tree";
+        if (key.Contains("SIGN")) return "bi-sign-stop";
+        if (key.Contains("SAFE")) return "bi-exclamation-triangle";
+        return "bi-wrench-adjustable";
     }
 
     private async Task CaptureGpsAsync()
@@ -215,38 +303,22 @@
 
         if (success)
         {
-            Toast.ShowSuccess("GPS Locked", $"Coordinates: {_latitude}, {_longitude}");
+            Toast.ShowSuccess("GPS Locked", $"{_latitude}, {_longitude}");
         }
     }
 
     private async Task HandleCameraCapture()
     {
-        if (_photos.Count >= 5)
-        {
-            Toast.ShowError("Limit Reached", "Maximum 5 photographs allowed.");
-            return;
-        }
-
+        if (_photos.Count >= 5) { Toast.ShowError("Limit", "Maximum 5 photos."); return; }
         var captured = await DeviceService.CaptureCameraPhotoAsync();
-        if (captured is not null)
-        {
-            _photos.Add(captured);
-        }
+        if (captured is not null) _photos.Add(captured);
     }
 
     private async Task HandleGalleryPick()
     {
-        if (_photos.Count >= 5)
-        {
-            Toast.ShowError("Limit Reached", "Maximum 5 photographs allowed.");
-            return;
-        }
-
+        if (_photos.Count >= 5) { Toast.ShowError("Limit", "Maximum 5 photos."); return; }
         var picked = await DeviceService.PickGalleryPhotoAsync();
-        if (picked is not null)
-        {
-            _photos.Add(picked);
-        }
+        if (picked is not null) _photos.Add(picked);
     }
 
     private async Task HandleBrowserFileSelect(InputFileChangeEventArgs e)
@@ -256,10 +328,9 @@
             if (_photos.Count >= 5) break;
             if (file.Size > 5 * 1024 * 1024)
             {
-                Toast.ShowError("File Too Large", $"{file.Name} exceeds 5 MB.");
+                Toast.ShowError("Too Large", $"{file.Name} exceeds 5 MB.");
                 continue;
             }
-
             await using var stream = file.OpenReadStream(5 * 1024 * 1024);
             using var ms = new MemoryStream();
             await stream.CopyToAsync(ms);
@@ -273,17 +344,14 @@
         }
     }
 
-    private void RemovePhoto(SelectedPhotoFile p)
-    {
-        _photos.Remove(p);
-    }
+    private void RemovePhoto(SelectedPhotoFile p) => _photos.Remove(p);
 
     private void SaveOfflineDraft()
     {
         var draft = new OfflineReportDraft
         {
             DraftId = _activeDraftId ?? Guid.NewGuid().ToString("N"),
-            Title = string.IsNullOrWhiteSpace(_title) ? "Untitled Draft" : _title.Trim(),
+            Title = string.IsNullOrWhiteSpace(EffectiveTitle) ? "Untitled Draft" : EffectiveTitle.Trim(),
             CategoryId = _categoryId,
             Description = _description,
             Latitude = _latitude,
@@ -292,23 +360,22 @@
             AreaOrWard = _areaOrWard,
             SavedAtUtc = DateTime.UtcNow
         };
-
         DraftService.SaveDraft(draft);
         _savedDrafts = DraftService.GetDrafts();
-        Toast.ShowSuccess("Draft Saved", "Report saved locally on device for later submission.");
+        Toast.ShowSuccess("Saved", "Offline draft saved.");
     }
 
     private void LoadDraft(OfflineReportDraft d)
     {
         _activeDraftId = d.DraftId;
-        _title = d.Title;
+        _customTitle = d.Title;
+        _titleEdited = true;
         if (d.CategoryId != Guid.Empty) _categoryId = d.CategoryId;
         _description = d.Description;
         _latitude = d.Latitude;
         _longitude = d.Longitude;
         _addressDescription = d.AddressDescription;
         _areaOrWard = d.AreaOrWard ?? string.Empty;
-        Toast.ShowSuccess("Draft Loaded", "Offline draft loaded into form.");
     }
 
     private void RemoveDraft(string id)
@@ -317,50 +384,47 @@
         _savedDrafts = DraftService.GetDrafts();
     }
 
+    private void ResetForm()
+    {
+        _submittedReport = null;
+        _customTitle = string.Empty;
+        _titleEdited = false;
+        _description = string.Empty;
+        _addressDescription = string.Empty;
+        _photos.Clear();
+        _clientSubmissionKey = Guid.NewGuid().ToString("N");
+    }
+
     private async Task HandleSubmit()
     {
         if (_submitting) return;
 
+        var finalTitle = string.IsNullOrWhiteSpace(EffectiveTitle) ? "Community Issue" : EffectiveTitle.Trim();
         _validationErrors = ReportFormValidator.ValidateSubmission(
-            _title,
-            _categoryId,
-            _description,
-            _latitude,
-            _longitude,
-            _addressDescription,
-            _photos);
+            finalTitle, _categoryId, _description, _latitude, _longitude, _addressDescription, _photos);
 
-        if (_validationErrors.Count > 0)
-        {
-            return;
-        }
+        if (_validationErrors.Count > 0) return;
 
         _submitting = true;
         try
         {
             var created = await Api.SubmitReportAsync(
-                _title.Trim(),
-                _categoryId,
-                _description.Trim(),
-                _latitude,
-                _longitude,
-                _addressDescription.Trim(),
-                _areaOrWard.Trim(),
-                _clientSubmissionKey,
-                _photos);
+                finalTitle, _categoryId, _description.Trim(),
+                _latitude, _longitude, _addressDescription.Trim(),
+                _areaOrWard.Trim(), _clientSubmissionKey, _photos);
 
             if (!string.IsNullOrWhiteSpace(_activeDraftId))
             {
                 DraftService.DeleteDraft(_activeDraftId);
             }
 
-            Toast.ShowSuccess("Submitted", $"Report {created.ReferenceNumber} confirmed by server.");
-            Nav.NavigateTo($"/reports/{created.Id}");
+            _submittedReport = created;
+            Toast.ShowSuccess("Submitted", $"Reference {created.ReferenceNumber} created.");
         }
         catch (Exception ex)
         {
             SaveOfflineDraft();
-            Toast.ShowError("Network / Server Error", $"{ex.Message} — Your report was saved as an offline draft so no data was lost.");
+            Toast.ShowError("Error", $"{ex.Message} — Saved as offline draft.");
         }
         finally
         {
@@ -368,4 +432,3 @@
         }
     }
 }
-
