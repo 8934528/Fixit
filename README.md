@@ -15,12 +15,6 @@
 
 ---
 
-## Project Name
-
-**Fixit** — Community Issue Reporting and Management System
-
----
-
 ## Project Description
 
 Platform for reporting and resolving municipal infrastructure issues. Residents self-register on the web or mobile application to report damaged public infrastructure and track repairs. Administrators provision Municipal Staff and Maintenance Worker accounts via the web portal to verify, assign, track, and resolve community reports.
