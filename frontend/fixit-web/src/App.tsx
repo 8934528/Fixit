@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthProvider';
 import { useAuth } from './contexts/AuthContext';
@@ -6,27 +6,77 @@ import { ToastProvider } from './contexts/ToastProvider';
 import { RoleLayoutShell } from './components/layout/RoleLayoutShell';
 import { getRoleHomeRoute } from './config/navigation';
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './pages/auth/AuthPages';
-import { ResidentHomePage } from './pages/resident/ResidentHomePage';
-import { ResidentReportIssuePage } from './pages/resident/ResidentReportIssuePage';
-import { ResidentMyReportsPage } from './pages/resident/ResidentMyReportsPage';
-import { StaffOverviewPage } from './pages/staff/StaffOverviewPage';
-import { StaffQueuePage } from './pages/staff/StaffQueuePage';
-import { WorkerTasksPage } from './pages/worker/WorkerTasksPage';
-import { WorkerCompletedTasksPage } from './pages/worker/WorkerCompletedTasksPage';
-import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
-import { ReportsListPage } from './pages/reports/ReportsListPage';
-import { ReportDetailPage } from './pages/reports/ReportDetailPage';
-import { ReportMapPage } from './pages/reports/ReportMapPage';
-import { UsersPage } from './pages/users/UsersPage';
-import { TeamsPage } from './pages/teams/TeamsPage';
-import { CategoriesPage } from './pages/categories/CategoriesPage';
-import {
-  AuditLogsPage,
-  NotificationsPage,
-} from './pages/notifications/NotificationsAndAuditPages';
-import { SettingsPage } from './pages/settings/SettingsPage';
 import type { RoleName } from './types/models';
 import { LoadingState } from './components/common/CommonUi';
+
+// Route-level code splitting so each role only downloads the pages & libraries it uses
+const ResidentHomePage = lazy(() =>
+  import('./pages/resident/ResidentHomePage').then((m) => ({ default: m.ResidentHomePage }))
+);
+const ResidentReportIssuePage = lazy(() =>
+  import('./pages/resident/ResidentReportIssuePage').then((m) => ({
+    default: m.ResidentReportIssuePage,
+  }))
+);
+const ResidentMyReportsPage = lazy(() =>
+  import('./pages/resident/ResidentMyReportsPage').then((m) => ({
+    default: m.ResidentMyReportsPage,
+  }))
+);
+const StaffOverviewPage = lazy(() =>
+  import('./pages/staff/StaffOverviewPage').then((m) => ({ default: m.StaffOverviewPage }))
+);
+const StaffQueuePage = lazy(() =>
+  import('./pages/staff/StaffQueuePage').then((m) => ({ default: m.StaffQueuePage }))
+);
+const WorkerTasksPage = lazy(() =>
+  import('./pages/worker/WorkerTasksPage').then((m) => ({ default: m.WorkerTasksPage }))
+);
+const WorkerCompletedTasksPage = lazy(() =>
+  import('./pages/worker/WorkerCompletedTasksPage').then((m) => ({
+    default: m.WorkerCompletedTasksPage,
+  }))
+);
+const AdminOverviewPage = lazy(() =>
+  import('./pages/admin/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage }))
+);
+const ReportsListPage = lazy(() =>
+  import('./pages/reports/ReportsListPage').then((m) => ({ default: m.ReportsListPage }))
+);
+const ReportDetailPage = lazy(() =>
+  import('./pages/reports/ReportDetailPage').then((m) => ({ default: m.ReportDetailPage }))
+);
+const ReportMapPage = lazy(() =>
+  import('./pages/reports/ReportMapPage').then((m) => ({ default: m.ReportMapPage }))
+);
+const UsersPage = lazy(() =>
+  import('./pages/users/UsersPage').then((m) => ({ default: m.UsersPage }))
+);
+const TeamsPage = lazy(() =>
+  import('./pages/teams/TeamsPage').then((m) => ({ default: m.TeamsPage }))
+);
+const CategoriesPage = lazy(() =>
+  import('./pages/categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage }))
+);
+const NotificationsPage = lazy(() =>
+  import('./pages/notifications/NotificationsAndAuditPages').then((m) => ({
+    default: m.NotificationsPage,
+  }))
+);
+const AuditLogsPage = lazy(() =>
+  import('./pages/notifications/NotificationsAndAuditPages').then((m) => ({
+    default: m.AuditLogsPage,
+  }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+
+const PageFallback: React.FC = () => (
+  <div className="p-4">
+    <LoadingState message="Loading page..." />
+  </div>
+);
 
 const ProtectedRoute: React.FC<{
   allowedRoles?: RoleName[];
@@ -73,160 +123,162 @@ export function App() {
     <ToastProvider>
       <AuthProvider>
         <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
-            <Route
-              path="/"
-              element={
-                <ProtectedRoute>
-                  <RoleLayoutShell />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<HomeRedirect />} />
-              <Route path="dashboard" element={<HomeRedirect />} />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <RoleLayoutShell />
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<HomeRedirect />} />
+                <Route path="dashboard" element={<HomeRedirect />} />
 
-              {/* Resident Portal */}
-              <Route
-                path="resident"
-                element={
-                  <ProtectedRoute allowedRoles={['Resident']}>
-                    <ResidentHomePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="resident/report"
-                element={
-                  <ProtectedRoute allowedRoles={['Resident']}>
-                    <ResidentReportIssuePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="resident/reports"
-                element={
-                  <ProtectedRoute allowedRoles={['Resident']}>
-                    <ResidentMyReportsPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Resident Portal */}
+                <Route
+                  path="resident"
+                  element={
+                    <ProtectedRoute allowedRoles={['Resident']}>
+                      <ResidentHomePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="resident/report"
+                  element={
+                    <ProtectedRoute allowedRoles={['Resident']}>
+                      <ResidentReportIssuePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="resident/reports"
+                  element={
+                    <ProtectedRoute allowedRoles={['Resident']}>
+                      <ResidentMyReportsPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Municipal Staff Portal */}
-              <Route
-                path="staff"
-                element={
-                  <ProtectedRoute allowedRoles={['MunicipalStaff']}>
-                    <StaffOverviewPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="staff/queue"
-                element={
-                  <ProtectedRoute allowedRoles={['MunicipalStaff', 'Administrator']}>
-                    <StaffQueuePage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Municipal Staff Portal */}
+                <Route
+                  path="staff"
+                  element={
+                    <ProtectedRoute allowedRoles={['MunicipalStaff']}>
+                      <StaffOverviewPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="staff/queue"
+                  element={
+                    <ProtectedRoute allowedRoles={['MunicipalStaff', 'Administrator']}>
+                      <StaffQueuePage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Maintenance Worker Field Portal */}
-              <Route
-                path="worker"
-                element={
-                  <ProtectedRoute allowedRoles={['MaintenanceWorker']}>
-                    <WorkerTasksPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="worker/completed"
-                element={
-                  <ProtectedRoute allowedRoles={['MaintenanceWorker']}>
-                    <WorkerCompletedTasksPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Maintenance Worker Field Portal */}
+                <Route
+                  path="worker"
+                  element={
+                    <ProtectedRoute allowedRoles={['MaintenanceWorker']}>
+                      <WorkerTasksPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="worker/completed"
+                  element={
+                    <ProtectedRoute allowedRoles={['MaintenanceWorker']}>
+                      <WorkerCompletedTasksPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Administrator Portal */}
-              <Route
-                path="admin"
-                element={
-                  <ProtectedRoute allowedRoles={['Administrator']}>
-                    <AdminOverviewPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="users"
-                element={
-                  <ProtectedRoute allowedRoles={['Administrator']}>
-                    <UsersPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="categories"
-                element={
-                  <ProtectedRoute allowedRoles={['Administrator']}>
-                    <CategoriesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="audit-logs"
-                element={
-                  <ProtectedRoute allowedRoles={['Administrator']}>
-                    <AuditLogsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="settings"
-                element={
-                  <ProtectedRoute allowedRoles={['Administrator']}>
-                    <SettingsPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Administrator Portal */}
+                <Route
+                  path="admin"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <AdminOverviewPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="users"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <UsersPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="categories"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <CategoriesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="audit-logs"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <AuditLogsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="settings"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <SettingsPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Shared Role-Scoped Routes */}
-              <Route
-                path="reports"
-                element={
-                  <ProtectedRoute allowedRoles={['Administrator', 'MunicipalStaff']}>
-                    <ReportsListPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route path="reports/:id" element={<ReportDetailPage />} />
-              <Route
-                path="map"
-                element={
-                  <ProtectedRoute
-                    allowedRoles={['Administrator', 'MunicipalStaff', 'MaintenanceWorker']}
-                  >
-                    <ReportMapPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="teams"
-                element={
-                  <ProtectedRoute allowedRoles={['Administrator', 'MunicipalStaff']}>
-                    <TeamsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route path="notifications" element={<NotificationsPage />} />
-              <Route path="profile" element={<SettingsPage />} />
-            </Route>
+                {/* Shared Role-Scoped Routes */}
+                <Route
+                  path="reports"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator', 'MunicipalStaff']}>
+                      <ReportsListPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="reports/:id" element={<ReportDetailPage />} />
+                <Route
+                  path="map"
+                  element={
+                    <ProtectedRoute
+                      allowedRoles={['Administrator', 'MunicipalStaff', 'MaintenanceWorker']}
+                    >
+                      <ReportMapPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="teams"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator', 'MunicipalStaff']}>
+                      <TeamsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="notifications" element={<NotificationsPage />} />
+                <Route path="profile" element={<SettingsPage />} />
+              </Route>
 
-            <Route path="*" element={<HomeRedirect />} />
-          </Routes>
+              <Route path="*" element={<HomeRedirect />} />
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </AuthProvider>
     </ToastProvider>

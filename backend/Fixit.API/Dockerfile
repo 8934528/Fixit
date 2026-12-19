@@ -15,7 +15,6 @@ RUN dotnet publish "Fixit.API.csproj" -c Release -o /app/publish /p:UseAppHost=f
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-RUN mkdir -p /var/lib/fixit/uploads
 EXPOSE 8080
 COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "Fixit.API.dll"]

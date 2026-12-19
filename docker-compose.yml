@@ -43,12 +43,9 @@ services:
       JWT_KEY: ${JWT_KEY}
       JWT_ISSUER: ${JWT_ISSUER}
       JWT_AUDIENCE: ${JWT_AUDIENCE}
-      STORAGE_ROOT_PATH: /var/lib/fixit/uploads
       ALLOWED_ORIGINS: http://localhost:8526,https://localhost:8526,http://localhost:5173,https://localhost:5173,http://localhost:3000
     ports:
       - "5080:8080"
-    volumes:
-      - fixit_uploads:/var/lib/fixit/uploads
 
   web:
     build:
@@ -65,5 +62,4 @@ services:
 
 volumes:
   fixit_pgdata:
-  fixit_uploads:
 

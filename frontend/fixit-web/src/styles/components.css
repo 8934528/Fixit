@@ -39,7 +39,7 @@
 .fixit-badge-muted {
   background-color: var(--fixit-muted-bg);
   color: var(--fixit-charcoal-muted);
-  border-color: #D2D1CA;
+  border-color: var(--fixit-border-strong);
 }
 
 /* Report Cards */

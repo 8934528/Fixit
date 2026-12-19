@@ -4,10 +4,10 @@ using System.Threading.RateLimiting;
 using Fixit.API.Configuration;
 using Fixit.API.Middleware;
 using Fixit.Applications.Interfaces;
+using Fixit.Infrastructure.Imaging;
 using Fixit.Infrastructure.Persistence;
 using Fixit.Infrastructure.Security;
 using Fixit.Infrastructure.Services;
-using Fixit.Infrastructure.Storage;
 using Fixit.Shared.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -20,13 +20,6 @@ var builder = WebApplication.CreateBuilder(args);
 // Load environment variables (.env) and validate required secrets
 EnvLoader.LoadDotEnvIfPresent(builder.Environment.ContentRootPath);
 var (connectionString, jwtKey, jwtIssuer, jwtAudience) = EnvLoader.ValidateAndReadConfig();
-
-var storagePathEnv = Environment.GetEnvironmentVariable("STORAGE_ROOT_PATH");
-var storageRootPath = string.IsNullOrWhiteSpace(storagePathEnv)
-    ? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "Uploads")
-    : Path.GetFullPath(storagePathEnv, builder.Environment.ContentRootPath);
-
-Directory.CreateDirectory(storageRootPath);
 
 // Database & Infrastructure Services
 builder.Services.AddDbContext<FixitDbContext>(options =>
@@ -46,11 +39,10 @@ var jwtSettings = new JwtSettings
 };
 
 builder.Services.AddSingleton(jwtSettings);
-builder.Services.AddSingleton(new StorageSettings { RootPath = storageRootPath });
 builder.Services.AddSingleton<SecurityService>();
 builder.Services.AddSingleton<IPasswordHasher>(sp => sp.GetRequiredService<SecurityService>());
 builder.Services.AddSingleton<IJwtTokenGenerator>(sp => sp.GetRequiredService<SecurityService>());
-builder.Services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+builder.Services.AddSingleton<IImageProcessingService, ImageProcessingService>();
 
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
@@ -199,7 +191,6 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-app.UseCors("FixitCors");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -214,3 +205,5 @@ app.MapGet("/api/health", () => Results.Ok(ApiResponse<object>.Ok(new
 app.MapControllers();
 
 app.Run();
+
+public partial class Program;

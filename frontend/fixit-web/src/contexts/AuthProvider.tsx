@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { RoleName, UserProfile } from '../types/models';
 import {
   authApi,
@@ -15,23 +15,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(() => !!getStoredToken());
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      return;
-    }
-
-    usersApi
-      .getMe()
-      .then((profile) => {
-        setUser(profile);
-        localStorage.setItem('fixit_user', JSON.stringify(profile));
-      })
-      .catch(() => {
-        clearAuthSession();
-        setUser(null);
-      })
-      .finally(() => setIsLoading(false));
-
     const handleUnauthorized = () => {
       clearAuthSession();
       setUser(null);
@@ -41,21 +24,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.removeEventListener('fixit:unauthorized', handleUnauthorized);
   }, []);
 
-  const login = async (email: string, password: string): Promise<UserProfile> => {
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token) {
+      return;
+    }
+
+    let active = true;
+    usersApi
+      .getMe()
+      .then((profile) => {
+        if (!active) return;
+        setUser(profile);
+        localStorage.setItem('fixit_user', JSON.stringify(profile));
+      })
+      .catch(() => {
+        if (!active) return;
+        clearAuthSession();
+        setUser(null);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const login = useCallback(async (email: string, password: string): Promise<UserProfile> => {
     const authRes = await authApi.login(email, password);
     saveAuthSession(authRes);
     setUser(authRes.user);
     return authRes.user;
-  };
+  }, []);
 
-  const register = async (payload: RegisterPayload): Promise<UserProfile> => {
+  const register = useCallback(async (payload: RegisterPayload): Promise<UserProfile> => {
     const authRes = await authApi.register(payload);
     saveAuthSession(authRes);
     setUser(authRes.user);
     return authRes.user;
-  };
+  }, []);
 
-  const logout = async (): Promise<void> => {
+  const logout = useCallback(async (): Promise<void> => {
     try {
       await authApi.logout();
     } catch {
@@ -64,33 +75,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearAuthSession();
       setUser(null);
     }
-  };
+  }, []);
 
-  const refreshProfile = async (): Promise<void> => {
+  const refreshProfile = useCallback(async (): Promise<void> => {
     const profile = await usersApi.getMe();
     setUser(profile);
     localStorage.setItem('fixit_user', JSON.stringify(profile));
-  };
+  }, []);
 
-  const hasRole = (...roles: RoleName[]): boolean => {
-    if (!user) return false;
-    return roles.some((r) => user.roles.includes(r));
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated: Boolean(user),
-        isLoading,
-        login,
-        register,
-        logout,
-        refreshProfile,
-        hasRole,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const hasRole = useCallback(
+    (...roles: RoleName[]): boolean => {
+      if (!user) return false;
+      return roles.some((r) => user.roles.includes(r));
+    },
+    [user]
   );
+
+  const contextValue = useMemo(
+    () => ({
+      user,
+      isAuthenticated: Boolean(user),
+      isLoading,
+      login,
+      register,
+      logout,
+      refreshProfile,
+      hasRole,
+    }),
+    [user, isLoading, login, register, logout, refreshProfile, hasRole]
+  );
+
+  return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
 };

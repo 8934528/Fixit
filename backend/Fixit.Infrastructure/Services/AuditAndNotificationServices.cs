@@ -107,12 +107,50 @@ public class NotificationService(FixitDbContext db, IAuditService auditService) 
         var prefs = await db.NotificationPreferences.AsNoTracking()
             .FirstOrDefaultAsync(p => p.UserId == userId, ct);
 
-        if (prefs is not null && !prefs.EnableInAppNotifications && !prefs.EnablePushNotifications)
+        if (prefs is not null)
+        {
+            if (!prefs.EnableInAppNotifications && !prefs.EnablePushNotifications)
+            {
+                return;
+            }
+
+            if (type == NotificationType.ReportResolved && !prefs.NotifyOnResolution)
+            {
+                return;
+            }
+
+            if (type is NotificationType.ReportVerified
+                or NotificationType.ReportAssigned
+                or NotificationType.ReportInProgress
+                or NotificationType.ReportRejected
+                or NotificationType.InfoRequested
+                && !prefs.NotifyOnStatusChange)
+            {
+                return;
+            }
+
+            if (type == NotificationType.ReportReceived && !prefs.NotifyOnComments)
+            {
+                return;
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        var dedupeCutoff = now.AddSeconds(-60);
+        var isDuplicate = await db.Notifications
+            .AsNoTracking()
+            .AnyAsync(n =>
+                n.UserId == userId &&
+                n.ReportId == reportId &&
+                n.Type == type &&
+                n.Title == title &&
+                n.CreatedAtUtc >= dedupeCutoff, ct);
+
+        if (isDuplicate)
         {
             return;
         }
 
-        var now = DateTime.UtcNow;
         var notification = new Notification
         {
             UserId = userId,
@@ -136,8 +174,6 @@ public class NotificationService(FixitDbContext db, IAuditService auditService) 
     {
         var query = db.Notifications
             .AsNoTracking()
-            .Include(n => n.User)
-            .Include(n => n.Report)
             .Where(n => n.UserId == userId);
 
         if (unreadOnly)
@@ -175,8 +211,6 @@ public class NotificationService(FixitDbContext db, IAuditService auditService) 
     {
         var query = db.Notifications
             .AsNoTracking()
-            .Include(n => n.User)
-            .Include(n => n.Report)
             .AsQueryable();
 
         if (status.HasValue)
@@ -236,22 +270,13 @@ public class NotificationService(FixitDbContext db, IAuditService auditService) 
 
     public async Task MarkAllAsReadAsync(Guid userId, CancellationToken ct = default)
     {
-        var unread = await db.Notifications
-            .Where(n => n.UserId == userId && !n.IsRead)
-            .ToListAsync(ct);
-
         var now = DateTime.UtcNow;
-        foreach (var item in unread)
-        {
-            item.IsRead = true;
-            item.ReadAtUtc = now;
-            item.DeliveryStatus = NotificationDeliveryStatus.Read;
-        }
-
-        if (unread.Count > 0)
-        {
-            await db.SaveChangesAsync(ct);
-        }
+        await db.Notifications
+            .Where(n => n.UserId == userId && !n.IsRead)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(n => n.IsRead, true)
+                .SetProperty(n => n.ReadAtUtc, now)
+                .SetProperty(n => n.DeliveryStatus, NotificationDeliveryStatus.Read), ct);
     }
 
     public async Task<NotificationDto> RetryNotificationAsync(Guid notificationId, Guid actorId, string actorEmail, CancellationToken ct = default)

@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text;
 using Fixit.Applications.DTOs;
+using Fixit.Applications.Exceptions;
 using Fixit.Applications.Interfaces;
 using Fixit.Domain.Enums;
 using Fixit.Shared.Common;
@@ -7,20 +9,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Fixit.API.Controllers;
-
-public class MultipartCreateReportForm
-{
-    public string Title { get; set; } = string.Empty;
-    public string Description { get; set; } = string.Empty;
-    public Guid CategoryId { get; set; }
-    public decimal Latitude { get; set; }
-    public decimal Longitude { get; set; }
-    public string AddressDescription { get; set; } = string.Empty;
-    public string? AreaOrWard { get; set; }
-    public ReportPriority? Priority { get; set; }
-    public string? ClientSubmissionKey { get; set; }
-    public IFormFileCollection? Photos { get; set; }
-}
 
 public class WithdrawReportDto
 {
@@ -166,28 +154,73 @@ public class ReportsController(IReportService reportService) : ControllerBase
 
     [HttpPost("multipart")]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(30 * 1024 * 1024)]
-    public async Task<ActionResult<ApiResponse<ReportDetailDto>>> CreateMultipart(
-        [FromForm] MultipartCreateReportForm form,
-        CancellationToken ct)
+    [DisableFormValueModelBinding]
+    [RequestSizeLimit(28 * 1024 * 1024)]
+    public async Task<ActionResult<ApiResponse<ReportDetailDto>>> CreateMultipart(CancellationToken ct)
     {
-        var request = new CreateReportRequest(
-            form.Title,
-            form.Description,
-            form.CategoryId,
-            form.Latitude,
-            form.Longitude,
-            form.AddressDescription,
-            form.AreaOrWard,
-            form.Priority,
-            form.ClientSubmissionKey);
+        using var upload = await MultipartUploadHelper.ReadBoundedMultipartAsync(
+            Request,
+            AppConstants.MaxPhotosPerUpload,
+            AppConstants.MaxPhotoFileSizeBytes,
+            ct);
 
-        var files = form.Photos.ToFileDescriptors();
+        var title = upload.GetField("Title")?.Trim() ?? string.Empty;
+        var description = upload.GetField("Description")?.Trim() ?? string.Empty;
+        var addressDescription = upload.GetField("AddressDescription")?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(title) || title.Length > 160)
+        {
+            throw new AppValidationException("Title is required and must be 160 characters or fewer.");
+        }
+
+        if (string.IsNullOrWhiteSpace(description) || description.Length > 3000)
+        {
+            throw new AppValidationException("Description is required and must be 3000 characters or fewer.");
+        }
+
+        if (string.IsNullOrWhiteSpace(addressDescription) || addressDescription.Length > 300)
+        {
+            throw new AppValidationException("AddressDescription is required and must be 300 characters or fewer.");
+        }
+
+        if (!Guid.TryParse(upload.GetField("CategoryId"), out var categoryId))
+        {
+            throw new AppValidationException("A valid CategoryId is required.");
+        }
+
+        if (!decimal.TryParse(upload.GetField("Latitude"), NumberStyles.Float, CultureInfo.InvariantCulture, out var latitude) ||
+            !decimal.TryParse(upload.GetField("Longitude"), NumberStyles.Float, CultureInfo.InvariantCulture, out var longitude))
+        {
+            throw new AppValidationException("Valid Latitude and Longitude coordinates are required.");
+        }
+
+        ReportPriority? priority = null;
+        var priorityRaw = upload.GetField("Priority");
+        if (!string.IsNullOrWhiteSpace(priorityRaw))
+        {
+            if (!Enum.TryParse<ReportPriority>(priorityRaw, ignoreCase: true, out var parsedPriority))
+            {
+                throw new AppValidationException($"Invalid priority value '{priorityRaw}'.");
+            }
+            priority = parsedPriority;
+        }
+
+        var request = new CreateReportRequest(
+            title,
+            description,
+            categoryId,
+            latitude,
+            longitude,
+            addressDescription,
+            upload.GetField("AreaOrWard"),
+            priority,
+            upload.GetField("ClientSubmissionKey"));
+
         var primaryRole = this.GetCurrentUserRoles().FirstOrDefault() ?? RoleNames.Resident;
 
         var created = await reportService.CreateReportAsync(
             request,
-            files,
+            upload.Files,
             this.GetCurrentUserId(),
             this.GetCurrentUserEmail(),
             primaryRole,
@@ -313,20 +346,36 @@ public class ReportsController(IReportService reportService) : ControllerBase
 
     [HttpPost("{id:guid}/photos")]
     [Consumes("multipart/form-data")]
-    [RequestSizeLimit(30 * 1024 * 1024)]
+    [DisableFormValueModelBinding]
+    [RequestSizeLimit(28 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<ReportPhotoDto>>>> UploadPhotos(
         Guid id,
-        [FromForm] PhotoType photoType = PhotoType.Submission,
-        [FromForm] string? caption = null,
-        [FromForm] IFormFileCollection? files = null,
         CancellationToken ct = default)
     {
-        var descriptors = (files ?? Request.Form.Files).ToFileDescriptors();
+        using var upload = await MultipartUploadHelper.ReadBoundedMultipartAsync(
+            Request,
+            AppConstants.MaxPhotosPerUpload,
+            AppConstants.MaxPhotoFileSizeBytes,
+            ct);
+
+        var photoType = PhotoType.Submission;
+        var photoTypeRaw = upload.GetField("photoType");
+        if (!string.IsNullOrWhiteSpace(photoTypeRaw))
+        {
+            if (!Enum.TryParse<PhotoType>(photoTypeRaw, ignoreCase: true, out var parsedType))
+            {
+                throw new AppValidationException($"Invalid photoType value '{photoTypeRaw}'.");
+            }
+            photoType = parsedType;
+        }
+
+        var caption = upload.GetField("caption");
+
         var uploaded = await reportService.UploadPhotosAsync(
             id,
             photoType,
             caption,
-            descriptors,
+            upload.Files,
             this.GetCurrentUserId(),
             this.GetCurrentUserEmail(),
             this.GetCurrentUserRoles(),
@@ -336,16 +385,22 @@ public class ReportsController(IReportService reportService) : ControllerBase
     }
 
     [HttpGet("{id:guid}/photos/{photoId:guid}/file")]
-    public async Task<IActionResult> DownloadPhoto(Guid id, Guid photoId, CancellationToken ct)
+    public async Task<IActionResult> DownloadPhoto(
+        Guid id,
+        Guid photoId,
+        [FromQuery] bool thumbnail = false,
+        CancellationToken ct = default)
     {
-        var (stream, contentType, fileName) = await reportService.GetPhotoFileAsync(
+        var (bytes, contentType, fileName) = await reportService.GetPhotoFileAsync(
             id,
             photoId,
             this.GetCurrentUserId(),
             this.GetCurrentUserRoles(),
+            thumbnail,
             ct);
 
-        return File(stream, contentType, fileName);
+        Response.Headers.CacheControl = "private, max-age=3600";
+        return File(bytes, contentType, fileName);
     }
 }
 

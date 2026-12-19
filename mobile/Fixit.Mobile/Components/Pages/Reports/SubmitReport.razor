@@ -310,15 +310,23 @@ else
     private async Task HandleCameraCapture()
     {
         if (_photos.Count >= 5) { Toast.ShowError("Limit", "Maximum 5 photos."); return; }
-        var captured = await DeviceService.CaptureCameraPhotoAsync();
-        if (captured is not null) _photos.Add(captured);
+        try
+        {
+            var captured = await DeviceService.CaptureCameraPhotoAsync();
+            if (captured is not null) _photos.Add(captured);
+        }
+        catch (Exception ex) { Toast.ShowError("Photo Error", ex.Message); }
     }
 
     private async Task HandleGalleryPick()
     {
         if (_photos.Count >= 5) { Toast.ShowError("Limit", "Maximum 5 photos."); return; }
-        var picked = await DeviceService.PickGalleryPhotoAsync();
-        if (picked is not null) _photos.Add(picked);
+        try
+        {
+            var picked = await DeviceService.PickGalleryPhotoAsync();
+            if (picked is not null) _photos.Add(picked);
+        }
+        catch (Exception ex) { Toast.ShowError("Photo Error", ex.Message); }
     }
 
     private async Task HandleBrowserFileSelect(InputFileChangeEventArgs e)

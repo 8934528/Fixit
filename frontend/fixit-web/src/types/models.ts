@@ -134,6 +134,7 @@ export interface ReportPhoto {
   uploadedByName: string;
   uploadedAtUtc: string;
   downloadUrl: string;
+  thumbnailUrl?: string;
 }
 
 export interface ReportStatusHistory {

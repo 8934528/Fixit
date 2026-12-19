@@ -38,6 +38,14 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
             ForbiddenAccessException forbidEx => (HttpStatusCode.Forbidden, forbidEx.Message, null),
             NotFoundException notFoundEx => (HttpStatusCode.NotFound, notFoundEx.Message, null),
             ConflictException conflictEx => (HttpStatusCode.Conflict, conflictEx.Message, null),
+            BadHttpRequestException badReqEx when badReqEx.StatusCode == StatusCodes.Status413PayloadTooLarge => (
+                HttpStatusCode.RequestEntityTooLarge,
+                "Upload request exceeds the maximum allowed request size.",
+                null),
+            BadHttpRequestException badReqEx => (
+                (HttpStatusCode)badReqEx.StatusCode,
+                badReqEx.Message,
+                null),
             DbUpdateConcurrencyException => (
                 HttpStatusCode.Conflict,
                 "The record was modified by another user. Please refresh and try again.",

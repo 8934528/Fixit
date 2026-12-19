@@ -124,12 +124,22 @@ public class ReportPhoto
 
     public PhotoType PhotoType { get; set; } = PhotoType.Submission;
     public string OriginalFileName { get; set; } = string.Empty;
-    public string StoredFileName { get; set; } = string.Empty;
-    public string RelativeStoragePath { get; set; } = string.Empty;
     public string ContentType { get; set; } = string.Empty;
     public long FileSizeBytes { get; set; }
     public string? Caption { get; set; }
     public DateTime UploadedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public ReportPhotoContent? Content { get; set; }
+}
+
+public class ReportPhotoContent
+{
+    public Guid PhotoId { get; set; }
+    public ReportPhoto Photo { get; set; } = null!;
+
+    public byte[] ImageData { get; set; } = [];
+    public byte[]? ThumbnailData { get; set; }
+    public string? ThumbnailContentType { get; set; }
 }
 
 public class MaintenanceTeam

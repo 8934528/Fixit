@@ -120,3 +120,12 @@ public record UploadedFileDescriptor(
     Stream ContentStream
 );
 
+public record ProcessedImageResult(
+    byte[] ImageData,
+    string ContentType,
+    long FileSizeBytes,
+    byte[] ThumbnailData,
+    string ThumbnailContentType,
+    string SanitizedFileName
+);
+

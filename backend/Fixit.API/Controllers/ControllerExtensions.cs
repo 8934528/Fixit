@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using Fixit.Applications.DTOs;
 using Fixit.Applications.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 
@@ -28,19 +27,5 @@ public static class ControllerExtensions
 
     public static string? GetClientIp(this ControllerBase controller) =>
         controller.HttpContext.Connection.RemoteIpAddress?.ToString();
-
-    public static List<UploadedFileDescriptor> ToFileDescriptors(this IFormFileCollection? files)
-    {
-        if (files is null || files.Count == 0)
-        {
-            return [];
-        }
-
-        return files.Select(f => new UploadedFileDescriptor(
-            f.FileName,
-            f.ContentType,
-            f.Length,
-            f.OpenReadStream())).ToList();
-    }
 }
 

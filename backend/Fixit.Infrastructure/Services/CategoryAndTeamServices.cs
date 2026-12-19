@@ -81,7 +81,6 @@ public class CategoryService(FixitDbContext db, IAuditService auditService) : IC
     public async Task<CategoryDto> UpdateCategoryAsync(Guid id, UpsertCategoryRequest request, Guid adminId, string adminEmail, CancellationToken ct = default)
     {
         var category = await db.ReportCategories
-            .Include(c => c.Reports)
             .FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException("Category not found.");
 
@@ -112,6 +111,10 @@ public class CategoryService(FixitDbContext db, IAuditService auditService) : IC
             $"Updated report category '{category.Name}' (Active={category.IsActive}).",
             ct: ct);
 
+        var reportCount = await db.CommunityReports
+            .AsNoTracking()
+            .CountAsync(r => r.CategoryId == id, ct);
+
         return new CategoryDto(
             category.Id,
             category.Name,
@@ -120,7 +123,7 @@ public class CategoryService(FixitDbContext db, IAuditService auditService) : IC
             category.DefaultPriority,
             category.TargetResolutionHours,
             category.IsActive,
-            category.Reports.Count);
+            reportCount);
     }
 }
 
@@ -128,35 +131,23 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
 {
     public async Task<IReadOnlyList<MaintenanceTeamDto>> GetTeamsAsync(bool includeInactive = false, CancellationToken ct = default)
     {
-        var query = db.MaintenanceTeams
-            .AsNoTracking()
-            .Include(t => t.Supervisor)
-            .Include(t => t.Members)
-            .ThenInclude(m => m.Worker)
-            .Include(t => t.AssignedReports)
-            .AsQueryable();
+        var query = db.MaintenanceTeams.AsNoTracking().AsQueryable();
 
         if (!includeInactive)
         {
             query = query.Where(t => t.IsActive);
         }
 
-        var teams = await query.OrderBy(t => t.Name).ToListAsync(ct);
-        return teams.Select(MapTeam).ToList();
+        return await ProjectTeamsToDto(query.OrderBy(t => t.Name)).ToListAsync(ct);
     }
 
     public async Task<MaintenanceTeamDto> GetTeamByIdAsync(Guid teamId, CancellationToken ct = default)
     {
-        var team = await db.MaintenanceTeams
-            .AsNoTracking()
-            .Include(t => t.Supervisor)
-            .Include(t => t.Members)
-            .ThenInclude(m => m.Worker)
-            .Include(t => t.AssignedReports)
-            .FirstOrDefaultAsync(t => t.Id == teamId, ct)
+        var team = await ProjectTeamsToDto(db.MaintenanceTeams.AsNoTracking().Where(t => t.Id == teamId))
+            .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Maintenance team not found.");
 
-        return MapTeam(team);
+        return team;
     }
 
     public async Task<MaintenanceTeamDto> CreateTeamAsync(UpsertMaintenanceTeamRequest request, Guid actorId, string actorEmail, CancellationToken ct = default)
@@ -237,10 +228,16 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
             ?? throw new NotFoundException("Maintenance team not found.");
 
         var worker = await db.Users
-            .Include(u => u.UserRoles)
-            .ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u => u.Id == request.WorkerId, ct)
+            .AsNoTracking()
+            .Where(u => u.Id == request.WorkerId)
+            .Select(u => new { u.Id, u.Email, u.Status })
+            .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Worker user not found.");
+
+        if (worker.Status != AccountStatus.Active)
+        {
+            throw new AppValidationException("Only active users can be added to a maintenance team.");
+        }
 
         var existing = await db.MaintenanceTeamMembers
             .FirstOrDefaultAsync(m => m.TeamId == teamId && m.WorkerId == request.WorkerId, ct);
@@ -301,17 +298,8 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
         return await GetTeamByIdAsync(teamId, ct);
     }
 
-    private static MaintenanceTeamDto MapTeam(MaintenanceTeam t)
-    {
-        var activeStatuses = new[]
-        {
-            ReportStatus.Assigned,
-            ReportStatus.InProgress,
-            ReportStatus.AwaitingInformation,
-            ReportStatus.Reopened
-        };
-
-        return new MaintenanceTeamDto(
+    private static IQueryable<MaintenanceTeamDto> ProjectTeamsToDto(IQueryable<MaintenanceTeam> query) =>
+        query.Select(t => new MaintenanceTeamDto(
             t.Id,
             t.Name,
             t.Code,
@@ -320,8 +308,12 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
             t.CoverageArea,
             t.IsActive,
             t.SupervisorId,
-            t.Supervisor?.FullName,
-            t.AssignedReports.Count(r => activeStatuses.Contains(r.Status)),
+            t.Supervisor != null ? t.Supervisor.FullName : null,
+            t.AssignedReports.Count(r =>
+                r.Status == ReportStatus.Assigned ||
+                r.Status == ReportStatus.InProgress ||
+                r.Status == ReportStatus.AwaitingInformation ||
+                r.Status == ReportStatus.Reopened),
             t.AssignedReports.Count(r => r.Status == ReportStatus.Resolved),
             t.Members
                 .Where(m => m.IsActive)
@@ -336,7 +328,6 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
                     m.IsActive,
                     m.JoinedAtUtc))
                 .ToList(),
-            t.CreatedAtUtc);
-    }
+            t.CreatedAtUtc));
 }
 

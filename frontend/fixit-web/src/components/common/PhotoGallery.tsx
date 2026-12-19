@@ -55,6 +55,7 @@ export const AuthPhoto: React.FC<{
     <img
       src={blobUrl}
       alt={alt}
+      loading="lazy"
       className={className}
       onClick={onClick ? () => onClick(blobUrl) : undefined}
     />
@@ -111,7 +112,7 @@ export const PhotoPreviewGrid: React.FC<{
 };
 
 export const ReportPhotoGallery: React.FC<{ photos: ReportPhoto[] }> = ({ photos }) => {
-  const [lightbox, setLightbox] = useState<{ url: string; caption: string } | null>(null);
+  const [lightbox, setLightbox] = useState<{ downloadUrl: string; caption: string } | null>(null);
 
   if (photos.length === 0) {
     return <p className="text-muted small mb-0">No photographs uploaded yet.</p>;
@@ -124,12 +125,12 @@ export const ReportPhotoGallery: React.FC<{ photos: ReportPhoto[] }> = ({ photos
           <div key={photo.id} className="col-6 col-md-4">
             <div className="card h-100 p-2">
               <AuthPhoto
-                downloadUrl={photo.downloadUrl}
+                downloadUrl={photo.thumbnailUrl || photo.downloadUrl}
                 alt={photo.caption || photo.originalFileName}
                 className="fixit-photo-thumb mb-2"
-                onClick={(url) =>
+                onClick={() =>
                   setLightbox({
-                    url,
+                    downloadUrl: photo.downloadUrl,
                     caption: photo.caption || `${photo.photoType} — ${photo.originalFileName}`,
                   })
                 }
@@ -137,7 +138,7 @@ export const ReportPhotoGallery: React.FC<{ photos: ReportPhoto[] }> = ({ photos
               <div className="d-flex justify-content-between align-items-center gap-1">
                 <span className="fixit-badge fixit-badge-neutral">{photo.photoType}</span>
                 <span className="small text-muted">
-                  {Math.round(photo.fileSizeBytes / 1024)} KB
+                  {Math.max(1, Math.round(photo.fileSizeBytes / 1024))} KB
                 </span>
               </div>
               {photo.caption && (
@@ -171,7 +172,11 @@ export const ReportPhotoGallery: React.FC<{ photos: ReportPhoto[] }> = ({ photos
                 onClick={() => setLightbox(null)}
               />
             </div>
-            <img src={lightbox.url} alt={lightbox.caption} className="fixit-lightbox-img" />
+            <AuthPhoto
+              downloadUrl={lightbox.downloadUrl}
+              alt={lightbox.caption}
+              className="fixit-lightbox-img"
+            />
           </div>
         </div>
       )}

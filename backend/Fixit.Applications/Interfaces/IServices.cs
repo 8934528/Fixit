@@ -18,17 +18,10 @@ public interface IJwtTokenGenerator
     string GenerateSecureRandomToken();
 }
 
-public interface IFileStorageService
+public interface IImageProcessingService
 {
-    Task<(string StoredFileName, string RelativePath, string ValidatedContentType)> SaveVerifiedImageAsync(
+    Task<ProcessedImageResult> ProcessImageAsync(
         UploadedFileDescriptor file,
-        string subDirectory,
-        CancellationToken ct = default);
-
-    Task<(Stream Stream, string ContentType, string FileName)> OpenReadAsync(
-        string relativePath,
-        string contentType,
-        string downloadName,
         CancellationToken ct = default);
 }
 
@@ -189,11 +182,12 @@ public interface IReportService
         IReadOnlyList<string> roles,
         CancellationToken ct = default);
 
-    Task<(Stream Stream, string ContentType, string FileName)> GetPhotoFileAsync(
+    Task<(byte[] Bytes, string ContentType, string FileName)> GetPhotoFileAsync(
         Guid reportId,
         Guid photoId,
         Guid currentUserId,
         IReadOnlyList<string> roles,
+        bool thumbnail = false,
         CancellationToken ct = default);
 
     Task<IReadOnlyList<MapReportMarkerDto>> GetMapMarkersAsync(

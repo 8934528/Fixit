@@ -108,6 +108,8 @@ public class DeviceCapabilitiesService
         return await ReadFileResultAsync(results?.FirstOrDefault());
     }
 
+    private const long MaxPhotoBytes = 5 * 1024 * 1024;
+
     private static async Task<SelectedPhotoFile?> ReadFileResultAsync(FileResult? fileResult)
     {
         if (fileResult is null)
@@ -117,7 +119,18 @@ public class DeviceCapabilitiesService
 
         await using var stream = await fileResult.OpenReadAsync();
         using var ms = new MemoryStream();
-        await stream.CopyToAsync(ms);
+        var buffer = new byte[65536];
+        long totalRead = 0;
+        int bytesRead;
+        while ((bytesRead = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length))) > 0)
+        {
+            totalRead += bytesRead;
+            if (totalRead > MaxPhotoBytes)
+            {
+                throw new InvalidOperationException($"Selected photograph '{fileResult.FileName}' exceeds the 5 MB limit.");
+            }
+            ms.Write(buffer, 0, bytesRead);
+        }
 
         var ext = Path.GetExtension(fileResult.FileName).ToLowerInvariant();
         var contentType = ext switch
@@ -146,6 +159,10 @@ public class MobileApiClient(HttpClient httpClient)
     {
         PropertyNameCaseInsensitive = true
     };
+
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private List<CategoryDto>? _cachedCategories;
+    private DateTime _categoriesCacheExpiresUtc = DateTime.MinValue;
 
     public UserProfileDto? CurrentUser { get; private set; }
     public event Action? OnAuthStateChanged;
@@ -251,10 +268,25 @@ public class MobileApiClient(HttpClient httpClient)
         await UnwrapResponseAsync<object?>(response);
     }
 
-    public async Task<List<CategoryDto>> GetCategoriesAsync()
+    public async Task<List<CategoryDto>> GetCategoriesAsync(bool forceRefresh = false)
     {
-        var response = await SendAuthorizedAsync(HttpMethod.Get, "categories");
-        return await UnwrapResponseAsync<List<CategoryDto>>(response);
+        if (!forceRefresh && _cachedCategories is { Count: > 0 } && DateTime.UtcNow < _categoriesCacheExpiresUtc)
+        {
+            return _cachedCategories;
+        }
+
+        try
+        {
+            var response = await SendAuthorizedAsync(HttpMethod.Get, "categories");
+            var categories = await UnwrapResponseAsync<List<CategoryDto>>(response);
+            _cachedCategories = categories;
+            _categoriesCacheExpiresUtc = DateTime.UtcNow.AddMinutes(5);
+            return categories;
+        }
+        catch when (_cachedCategories is { Count: > 0 })
+        {
+            return _cachedCategories;
+        }
     }
 
     public async Task<PagedResult<ReportSummaryDto>> GetMyReportsAsync(
@@ -502,7 +534,20 @@ public class MobileApiClient(HttpClient httpClient)
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        var response = await httpClient.SendAsync(req);
+        HttpResponseMessage response;
+        try
+        {
+            response = await httpClient.SendAsync(req);
+        }
+        catch (TaskCanceledException)
+        {
+            throw new InvalidOperationException("Request timed out. Your connection may be slow or the server is unavailable.");
+        }
+        catch (HttpRequestException)
+        {
+            throw new InvalidOperationException("Unable to reach the Fixit server. Check your internet connection and try again.");
+        }
+
         if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && allowRefreshRetry)
         {
             if (await TryRefreshTokenAsync())
@@ -518,6 +563,7 @@ public class MobileApiClient(HttpClient httpClient)
 
     private async Task<bool> TryRefreshTokenAsync()
     {
+        await _refreshLock.WaitAsync();
         try
         {
             var refresh = await SecureStorage.Default.GetAsync(RefreshTokenKey);
@@ -539,6 +585,10 @@ public class MobileApiClient(HttpClient httpClient)
         catch
         {
             return false;
+        }
+        finally
+        {
+            _refreshLock.Release();
         }
     }
 

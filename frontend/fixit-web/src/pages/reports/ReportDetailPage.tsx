@@ -419,10 +419,19 @@ export const ReportDetailPage: React.FC = () => {
                     <input
                       type="file"
                       className="form-control form-control-sm"
-                      accept="image/*"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                       capture={isWorker ? 'environment' : undefined}
                       multiple
-                      onChange={(e) => setSelectedFiles(Array.from(e.target.files || []).slice(0, 5))}
+                      onChange={(e) => {
+                        const incoming = Array.from(e.target.files || []).filter((f) => {
+                          if (f.size > 5 * 1024 * 1024) {
+                            showToast('File Too Large', `${f.name} exceeds 5 MB.`, 'error');
+                            return false;
+                          }
+                          return true;
+                        });
+                        setSelectedFiles(incoming.slice(0, 5));
+                      }}
                     />
                   </div>
                   <div className="col-sm-2">

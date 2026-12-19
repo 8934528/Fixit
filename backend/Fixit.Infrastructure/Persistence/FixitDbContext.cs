@@ -11,6 +11,7 @@ public class FixitDbContext(DbContextOptions<FixitDbContext> options) : DbContex
     public DbSet<ReportCategory> ReportCategories => Set<ReportCategory>();
     public DbSet<CommunityReport> CommunityReports => Set<CommunityReport>();
     public DbSet<ReportPhoto> ReportPhotos => Set<ReportPhoto>();
+    public DbSet<ReportPhotoContent> ReportPhotoContents => Set<ReportPhotoContent>();
     public DbSet<MaintenanceTeam> MaintenanceTeams => Set<MaintenanceTeam>();
     public DbSet<MaintenanceTeamMember> MaintenanceTeamMembers => Set<MaintenanceTeamMember>();
     public DbSet<ReportAssignment> ReportAssignments => Set<ReportAssignment>();
@@ -122,10 +123,10 @@ public class FixitDbContext(DbContextOptions<FixitDbContext> options) : DbContex
         {
             entity.HasKey(p => p.Id);
             entity.Property(p => p.OriginalFileName).IsRequired().HasMaxLength(255);
-            entity.Property(p => p.StoredFileName).IsRequired().HasMaxLength(120);
-            entity.Property(p => p.RelativeStoragePath).IsRequired().HasMaxLength(300);
             entity.Property(p => p.ContentType).IsRequired().HasMaxLength(80);
             entity.Property(p => p.Caption).HasMaxLength(300);
+
+            entity.HasIndex(p => new { p.ReportId, p.UploadedAtUtc });
 
             entity.HasOne(p => p.Report)
                 .WithMany(r => r.Photos)
@@ -136,6 +137,19 @@ public class FixitDbContext(DbContextOptions<FixitDbContext> options) : DbContex
                 .WithMany()
                 .HasForeignKey(p => p.UploadedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ReportPhotoContent>(entity =>
+        {
+            entity.HasKey(c => c.PhotoId);
+            entity.Property(c => c.ImageData).IsRequired().HasColumnType("bytea");
+            entity.Property(c => c.ThumbnailData).HasColumnType("bytea");
+            entity.Property(c => c.ThumbnailContentType).HasMaxLength(80);
+
+            entity.HasOne(c => c.Photo)
+                .WithOne(p => p.Content)
+                .HasForeignKey<ReportPhotoContent>(c => c.PhotoId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<MaintenanceTeam>(entity =>

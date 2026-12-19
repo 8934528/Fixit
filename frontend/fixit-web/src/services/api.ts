@@ -125,23 +125,35 @@ async function request<T>(
   return json.data;
 }
 
+let inFlightRefresh: Promise<boolean> | null = null;
+
 async function tryRefreshSession(refreshToken: string): Promise<boolean> {
-  try {
-    const res = await fetchWithFallback('/auth/refresh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-    if (!res.ok) return false;
-    const json = (await res.json()) as ApiResponse<AuthResponse>;
-    if (json.success && json.data) {
-      saveAuthSession(json.data);
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
+  if (inFlightRefresh) {
+    return inFlightRefresh;
   }
+
+  inFlightRefresh = (async () => {
+    try {
+      const res = await fetchWithFallback('/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!res.ok) return false;
+      const json = (await res.json()) as ApiResponse<AuthResponse>;
+      if (json.success && json.data) {
+        saveAuthSession(json.data);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      inFlightRefresh = null;
+    }
+  })();
+
+  return inFlightRefresh;
 }
 
 export const authApi = {
@@ -283,11 +295,27 @@ export const reportsApi = {
   },
 
   fetchPhotoBlobUrl: async (downloadUrl: string): Promise<string> => {
-    const token = getStoredToken();
-    const baseRoot = API_BASE_URL.replace(/\/api$/, '');
-    const res = await fetch(`${baseRoot}${downloadUrl}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
+    const endpoint = downloadUrl.startsWith('/api/')
+      ? downloadUrl.slice('/api'.length)
+      : downloadUrl.startsWith('/')
+      ? downloadUrl
+      : `/${downloadUrl}`;
+
+    const fetchWithAuth = async (): Promise<Response> => {
+      const token = getStoredToken();
+      return fetchWithFallback(endpoint, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+    };
+
+    let res = await fetchWithAuth();
+    if (res.status === 401) {
+      const refreshToken = getStoredRefreshToken();
+      if (refreshToken && (await tryRefreshSession(refreshToken))) {
+        res = await fetchWithAuth();
+      }
+    }
+
     if (!res.ok) throw new Error('Unable to load photograph.');
     const blob = await res.blob();
     return URL.createObjectURL(blob);
@@ -371,24 +399,38 @@ export const usersApi = {
     }),
 };
 
-export const categoriesApi = {
-  getAll: (includeInactive = true) =>
-    request<Category[]>(`/categories?includeInactive=${includeInactive}`),
+let activeCategoriesCache: { data: Category[]; expiresAt: number } | null = null;
+const CATEGORIES_CACHE_TTL_MS = 60_000;
 
-  create: (payload: {
+export const categoriesApi = {
+  getAll: async (includeInactive = true): Promise<Category[]> => {
+    if (!includeInactive && activeCategoriesCache && Date.now() < activeCategoriesCache.expiresAt) {
+      return activeCategoriesCache.data;
+    }
+    const list = await request<Category[]>(`/categories?includeInactive=${includeInactive}`);
+    if (!includeInactive) {
+      activeCategoriesCache = { data: list, expiresAt: Date.now() + CATEGORIES_CACHE_TTL_MS };
+    }
+    return list;
+  },
+
+  create: async (payload: {
     name: string;
     code: string;
     description: string;
     defaultPriority: ReportPriority;
     targetResolutionHours: number;
     isActive: boolean;
-  }) =>
-    request<Category>('/categories', {
+  }) => {
+    const created = await request<Category>('/categories', {
       method: 'POST',
       body: JSON.stringify(payload),
-    }),
+    });
+    activeCategoriesCache = null;
+    return created;
+  },
 
-  update: (
+  update: async (
     id: string,
     payload: {
       name: string;
@@ -398,11 +440,14 @@ export const categoriesApi = {
       targetResolutionHours: number;
       isActive: boolean;
     }
-  ) =>
-    request<Category>(`/categories/${id}`, {
+  ) => {
+    const updated = await request<Category>(`/categories/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
-    }),
+    });
+    activeCategoriesCache = null;
+    return updated;
+  },
 };
 
 export const teamsApi = {
@@ -465,11 +510,17 @@ export const notificationsApi = {
     return request<PagedResult<NotificationItem>>(`/notifications/admin?${qs.toString()}`);
   },
 
-  markRead: (id: string) =>
-    request<null>(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markRead: async (id: string) => {
+    const res = await request<null>(`/notifications/${id}/read`, { method: 'PATCH' });
+    window.dispatchEvent(new CustomEvent('fixit:notifications-changed'));
+    return res;
+  },
 
-  markAllRead: () =>
-    request<null>('/notifications/read-all', { method: 'PATCH' }),
+  markAllRead: async () => {
+    const res = await request<null>('/notifications/read-all', { method: 'PATCH' });
+    window.dispatchEvent(new CustomEvent('fixit:notifications-changed'));
+    return res;
+  },
 
   retry: (id: string) =>
     request<NotificationItem>(`/notifications/${id}/retry`, { method: 'POST' }),

@@ -30,7 +30,7 @@ Fixit uses Clean Architecture for the backend. It connects to a React web portal
 +-----------------------------------+  +----------------------------------+
 |       Fixit.Domain (Domain)       |  | Fixit.Infrastructure (Infra)     |
 | Entities | Enums | Domain Rules   |  | EF Core DbContext | PostgreSQL   |
-| Value Invariants | Transitions    |  | File Storage | Password Hasher   |
+| Value Invariants | Transitions    |  | Image Processing | Password Hasher |
 +-----------------------------------+  +----------------------------------+
 ```
 
@@ -41,7 +41,7 @@ Fixit uses Clean Architecture for the backend. It connects to a React web portal
 - `Fixit.Domain`: Has no outside project links. Holds database entities, enums, and workflow rules.
 - `Fixit.Shared`: Holds common API response wrappers, paging models, and shared constants.
 - `Fixit.Applications`: Uses `Domain` and `Shared`. Defines DTOs, custom errors, and service interfaces.
-- `Fixit.Infrastructure`: Uses `Applications`, `Domain`, and `Shared`. Handles PostgreSQL, EF Core migrations, initial system seeding (roles, report categories, and the default Administrator account), file storage, and security services.
+- `Fixit.Infrastructure`: Uses `Applications`, `Domain`, and `Shared`. Handles PostgreSQL (including `BYTEA` binary photograph storage), EF Core migrations, initial system seeding (roles, report categories, and the default Administrator account), image validation/processing, and security services.
 - `Fixit.API`: Entry point for the server. Sets up controllers, `.env` checks, middleware, rate limits, CORS, and Swagger.
 
 ---
@@ -77,4 +77,4 @@ Every status change saves a history record, sends a notification to the resident
 1. **Environment Secrets:** Database settings and JWT keys come from `.env`. The server checks them before starting.
 2. **Authentication:** Uses PBKDF2-SHA512 password hashing, 30-minute JWT access tokens, and database refresh tokens.
 3. **Authorization:** Uses role policies (`AdminOnly`, `StaffOrAdmin`, `WorkerOrStaffOrAdmin`). Residents can only see their own reports. Workers can only update jobs assigned to them or their team.
-4. **Photo Uploads:** Checks file headers for `JPEG`, `PNG`, and `WEBP`. Limits files to 5 MB, renames them with GUIDs, and serves them through protected API routes.
+4. **Photo Uploads:** Uses bounded zero-disk streaming multipart parsing, validates image magic bytes and decodes content for `JPEG`, `PNG`, and `WEBP` up to 5 MB, strips EXIF/IPTC/XMP metadata, resizes/re-encodes with thumbnails, stores binary data in PostgreSQL `BYTEA` (`ReportPhotoContents`), and serves photographs strictly through authorised API routes (`GET /api/reports/{reportId}/photos/{photoId}/file`).

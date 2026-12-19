@@ -13,7 +13,7 @@ namespace Fixit.Infrastructure.Services;
 
 public class ReportService(
     FixitDbContext db,
-    IFileStorageService fileStorage,
+    IImageProcessingService imageProcessor,
     INotificationService notificationService,
     IAuditService auditService) : IReportService
 {
@@ -103,38 +103,41 @@ public class ReportService(
             ChangedAtUtc = now
         });
 
+        // Validate and process all photographs before opening the database transaction
+        var processedPhotos = new List<ProcessedImageResult>(files.Count);
+        foreach (var file in files)
+        {
+            processedPhotos.Add(await imageProcessor.ProcessImageAsync(file, ct));
+        }
+
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
         db.CommunityReports.Add(report);
-        await db.SaveChangesAsync(ct);
 
-        if (files.Count > 0)
+        foreach (var processed in processedPhotos)
         {
-            foreach (var file in files)
+            var photo = new ReportPhoto
             {
-                var (storedFileName, relativePath, validatedMime) = await fileStorage.SaveVerifiedImageAsync(
-                    file,
-                    $"reports/{report.Id:N}",
-                    ct);
-
-                db.ReportPhotos.Add(new ReportPhoto
+                Report = report,
+                UploadedByUserId = userId,
+                PhotoType = PhotoType.Submission,
+                OriginalFileName = processed.SanitizedFileName,
+                ContentType = processed.ContentType,
+                FileSizeBytes = processed.FileSizeBytes,
+                Caption = "Initial submission photograph",
+                UploadedAtUtc = DateTime.UtcNow,
+                Content = new ReportPhotoContent
                 {
-                    ReportId = report.Id,
-                    UploadedByUserId = userId,
-                    PhotoType = PhotoType.Submission,
-                    OriginalFileName = Path.GetFileName(file.OriginalFileName),
-                    StoredFileName = storedFileName,
-                    RelativeStoragePath = relativePath,
-                    ContentType = validatedMime,
-                    FileSizeBytes = file.Length,
-                    Caption = "Initial submission photograph",
-                    UploadedAtUtc = DateTime.UtcNow
-                });
-            }
+                    ImageData = processed.ImageData,
+                    ThumbnailData = processed.ThumbnailData,
+                    ThumbnailContentType = processed.ThumbnailContentType
+                }
+            };
 
-            await db.SaveChangesAsync(ct);
+            db.ReportPhotos.Add(photo);
         }
 
+        await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
         await notificationService.CreateNotificationAsync(
@@ -164,27 +167,18 @@ public class ReportService(
         IReadOnlyList<string> roles,
         CancellationToken ct = default)
     {
-        var isAdminOrStaff = roles.Contains(RoleNames.Administrator) || roles.Contains(RoleNames.MunicipalStaff);
+        var isAdminOrStaff = IsAdminOrStaff(roles);
         var isWorker = roles.Contains(RoleNames.MaintenanceWorker);
 
         var query = db.CommunityReports
             .AsNoTracking()
-            .Include(r => r.Category)
-            .Include(r => r.Resident)
-            .Include(r => r.AssignedTeam)
-            .Include(r => r.AssignedWorker)
-            .Include(r => r.Photos)
             .AsQueryable();
 
         if (!isAdminOrStaff)
         {
             if (isWorker)
             {
-                var workerTeamIds = await db.MaintenanceTeamMembers
-                    .AsNoTracking()
-                    .Where(m => m.WorkerId == currentUserId && m.IsActive)
-                    .Select(m => m.TeamId)
-                    .ToListAsync(ct);
+                var workerTeamIds = await GetActiveWorkerTeamIdsAsync(currentUserId, ct);
 
                 query = query.Where(r =>
                     r.AssignedWorkerId == currentUserId ||
@@ -220,18 +214,44 @@ public class ReportService(
         var total = await query.CountAsync(ct);
         var now = DateTime.UtcNow;
 
-        var reports = await query
+        // Metadata-only projection: never loads ReportPhoto rows or binary content
+        var rows = await query
             .Skip((page - 1) * size)
             .Take(size)
+            .Select(r => new
+            {
+                r.Id,
+                r.ReferenceNumber,
+                r.Title,
+                r.Description,
+                r.CategoryId,
+                CategoryName = r.Category.Name,
+                r.Priority,
+                r.Status,
+                r.Latitude,
+                r.Longitude,
+                r.AddressDescription,
+                r.AreaOrWard,
+                r.ResidentId,
+                ResidentFullName = r.Resident.FullName,
+                r.AssignedTeamId,
+                AssignedTeamName = r.AssignedTeam != null ? r.AssignedTeam.Name : null,
+                r.AssignedWorkerId,
+                AssignedWorkerFullName = r.AssignedWorker != null ? r.AssignedWorker.FullName : null,
+                PhotoCount = r.Photos.Count(),
+                r.SubmittedAtUtc,
+                r.DueAtUtc,
+                r.ResolvedAtUtc
+            })
             .ToListAsync(ct);
 
-        var items = reports.Select(r => new ReportSummaryDto(
+        var items = rows.Select(r => new ReportSummaryDto(
             r.Id,
             r.ReferenceNumber,
             r.Title,
             r.Description.Length > 140 ? r.Description[..140] + "..." : r.Description,
             r.CategoryId,
-            r.Category.Name,
+            r.CategoryName,
             r.Priority,
             r.Status,
             r.Latitude,
@@ -239,13 +259,14 @@ public class ReportService(
             r.AddressDescription,
             r.AreaOrWard,
             r.ResidentId,
-            isAdminOrStaff || r.ResidentId == currentUserId ? r.Resident.FullName : "Community Resident",
+            isAdminOrStaff || r.ResidentId == currentUserId ? r.ResidentFullName : "Community Resident",
             r.AssignedTeamId,
-            r.AssignedTeam?.Name,
+            r.AssignedTeamName,
             r.AssignedWorkerId,
-            r.AssignedWorker?.FullName,
-            r.Photos.Count,
-            IsReportOverdue(r, now),
+            r.AssignedWorkerFullName,
+            r.PhotoCount,
+            r.DueAtUtc.HasValue && r.DueAtUtc.Value < now &&
+                r.Status is not (ReportStatus.Resolved or ReportStatus.Rejected or ReportStatus.Duplicate or ReportStatus.Withdrawn),
             r.SubmittedAtUtc,
             r.DueAtUtc,
             r.ResolvedAtUtc)).ToList();
@@ -267,6 +288,7 @@ public class ReportService(
     {
         var report = await db.CommunityReports
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(r => r.Category)
             .Include(r => r.Resident)
             .Include(r => r.AssignedTeam)
@@ -342,7 +364,8 @@ public class ReportService(
                     p.Caption,
                     p.UploadedByUser.FullName,
                     p.UploadedAtUtc,
-                    $"/api/reports/{report.Id}/photos/{p.Id}/file"))
+                    $"/api/reports/{report.Id}/photos/{p.Id}/file",
+                    $"/api/reports/{report.Id}/photos/{p.Id}/file?thumbnail=true"))
                 .ToList(),
             report.StatusHistory
                 .Where(h => canSeeInternal || h.IsPublic)
@@ -942,7 +965,6 @@ public class ReportService(
         }
 
         var report = await db.CommunityReports
-            .Include(r => r.Photos)
             .FirstOrDefaultAsync(r => r.Id == reportId, ct)
             ?? throw new NotFoundException("Report not found.");
 
@@ -957,33 +979,46 @@ public class ReportService(
             throw new ForbiddenAccessException("Only municipal staff and maintenance workers can upload progress or resolution photographs.");
         }
 
-        if (report.Photos.Count + files.Count > AppConstants.MaxReportPhotosTotal)
+        var existingPhotoCount = await db.ReportPhotos
+            .AsNoTracking()
+            .CountAsync(p => p.ReportId == reportId, ct);
+
+        if (existingPhotoCount + files.Count > AppConstants.MaxReportPhotosTotal)
         {
             throw new AppValidationException($"A single report cannot exceed {AppConstants.MaxReportPhotosTotal} total photographs.");
         }
 
-        var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == actorId, ct);
-        var createdPhotos = new List<ReportPhotoDto>();
-
+        // Validate and process all images before opening the database transaction
+        var processedPhotos = new List<ProcessedImageResult>(files.Count);
         foreach (var file in files)
         {
-            var (storedFileName, relativePath, validatedMime) = await fileStorage.SaveVerifiedImageAsync(
-                file,
-                $"reports/{report.Id:N}",
-                ct);
+            processedPhotos.Add(await imageProcessor.ProcessImageAsync(file, ct));
+        }
 
+        var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == actorId, ct);
+        var createdPhotos = new List<ReportPhotoDto>(processedPhotos.Count);
+        var uploadedAt = DateTime.UtcNow;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        foreach (var processed in processedPhotos)
+        {
             var photo = new ReportPhoto
             {
                 ReportId = report.Id,
                 UploadedByUserId = actorId,
                 PhotoType = photoType,
-                OriginalFileName = Path.GetFileName(file.OriginalFileName),
-                StoredFileName = storedFileName,
-                RelativeStoragePath = relativePath,
-                ContentType = validatedMime,
-                FileSizeBytes = file.Length,
+                OriginalFileName = processed.SanitizedFileName,
+                ContentType = processed.ContentType,
+                FileSizeBytes = processed.FileSizeBytes,
                 Caption = caption?.Trim(),
-                UploadedAtUtc = DateTime.UtcNow
+                UploadedAtUtc = uploadedAt,
+                Content = new ReportPhotoContent
+                {
+                    ImageData = processed.ImageData,
+                    ThumbnailData = processed.ThumbnailData,
+                    ThumbnailContentType = processed.ThumbnailContentType
+                }
             };
 
             db.ReportPhotos.Add(photo);
@@ -997,11 +1032,13 @@ public class ReportService(
                 photo.Caption,
                 user.FullName,
                 photo.UploadedAtUtc,
-                $"/api/reports/{report.Id}/photos/{photo.Id}/file"));
+                $"/api/reports/{report.Id}/photos/{photo.Id}/file",
+                $"/api/reports/{report.Id}/photos/{photo.Id}/file?thumbnail=true"));
         }
 
-        report.UpdatedAtUtc = DateTime.UtcNow;
+        report.UpdatedAtUtc = uploadedAt;
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         await auditService.LogAsync(
             actorId,
@@ -1016,11 +1053,12 @@ public class ReportService(
         return createdPhotos;
     }
 
-    public async Task<(Stream Stream, string ContentType, string FileName)> GetPhotoFileAsync(
+    public async Task<(byte[] Bytes, string ContentType, string FileName)> GetPhotoFileAsync(
         Guid reportId,
         Guid photoId,
         Guid currentUserId,
         IReadOnlyList<string> roles,
+        bool thumbnail = false,
         CancellationToken ct = default)
     {
         var report = await db.CommunityReports
@@ -1030,16 +1068,47 @@ public class ReportService(
 
         await EnsureCanAccessReportAsync(report, currentUserId, roles, ct);
 
+        if (thumbnail)
+        {
+            var thumb = await db.ReportPhotos
+                .AsNoTracking()
+                .Where(p => p.Id == photoId && p.ReportId == reportId && p.Content != null)
+                .Select(p => new
+                {
+                    p.OriginalFileName,
+                    p.Content!.ThumbnailData,
+                    p.Content!.ThumbnailContentType
+                })
+                .FirstOrDefaultAsync(ct)
+                ?? throw new NotFoundException("Photograph record not found.");
+
+            if (thumb.ThumbnailData is { Length: > 0 })
+            {
+                return (
+                    thumb.ThumbnailData,
+                    thumb.ThumbnailContentType ?? "image/webp",
+                    thumb.OriginalFileName);
+            }
+        }
+
         var photo = await db.ReportPhotos
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == photoId && p.ReportId == reportId, ct)
+            .Where(p => p.Id == photoId && p.ReportId == reportId && p.Content != null)
+            .Select(p => new
+            {
+                p.OriginalFileName,
+                p.ContentType,
+                p.Content!.ImageData
+            })
+            .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Photograph record not found.");
 
-        return await fileStorage.OpenReadAsync(
-            photo.RelativeStoragePath,
-            photo.ContentType,
-            photo.OriginalFileName,
-            ct);
+        if (photo.ImageData is not { Length: > 0 })
+        {
+            throw new NotFoundException("Requested photograph binary content could not be found.");
+        }
+
+        return (photo.ImageData, photo.ContentType, photo.OriginalFileName);
     }
 
     public async Task<IReadOnlyList<MapReportMarkerDto>> GetMapMarkersAsync(
@@ -1048,24 +1117,18 @@ public class ReportService(
         IReadOnlyList<string> roles,
         CancellationToken ct = default)
     {
-        var isAdminOrStaff = roles.Contains(RoleNames.Administrator) || roles.Contains(RoleNames.MunicipalStaff);
+        var isAdminOrStaff = IsAdminOrStaff(roles);
         var isWorker = roles.Contains(RoleNames.MaintenanceWorker);
 
         var query = db.CommunityReports
             .AsNoTracking()
-            .Include(r => r.Category)
-            .Include(r => r.AssignedTeam)
             .Where(r => r.Status != ReportStatus.Withdrawn);
 
         if (!isAdminOrStaff)
         {
             if (isWorker)
             {
-                var workerTeamIds = await db.MaintenanceTeamMembers
-                    .AsNoTracking()
-                    .Where(m => m.WorkerId == currentUserId && m.IsActive)
-                    .Select(m => m.TeamId)
-                    .ToListAsync(ct);
+                var workerTeamIds = await GetActiveWorkerTeamIdsAsync(currentUserId, ct);
 
                 query = query.Where(r =>
                     r.AssignedWorkerId == currentUserId ||
@@ -1105,29 +1168,33 @@ public class ReportService(
         CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
-        var isAdminOrStaff = roles.Contains(RoleNames.Administrator) || roles.Contains(RoleNames.MunicipalStaff);
+        var isAdminOrStaff = IsAdminOrStaff(roles);
         var isWorker = roles.Contains(RoleNames.MaintenanceWorker);
 
-        var reportsQuery = db.CommunityReports
-            .AsNoTracking()
-            .Include(r => r.Category)
-            .Include(r => r.AssignedTeam)
-            .AsQueryable();
+        var reportsQuery = db.CommunityReports.AsNoTracking().AsQueryable();
 
         if (!isAdminOrStaff && isWorker)
         {
-            var workerTeamIds = await db.MaintenanceTeamMembers
-                .AsNoTracking()
-                .Where(m => m.WorkerId == currentUserId && m.IsActive)
-                .Select(m => m.TeamId)
-                .ToListAsync(ct);
+            var workerTeamIds = await GetActiveWorkerTeamIdsAsync(currentUserId, ct);
 
             reportsQuery = reportsQuery.Where(r =>
                 r.AssignedWorkerId == currentUserId ||
                 (r.AssignedTeamId.HasValue && workerTeamIds.Contains(r.AssignedTeamId.Value)));
         }
 
-        var allReports = await reportsQuery.ToListAsync(ct);
+        // Lightweight projection: avoids loading report descriptions, notes, or navigation entities
+        var allReports = await reportsQuery
+            .Select(r => new
+            {
+                r.Status,
+                CategoryName = r.Category.Name,
+                r.AreaOrWard,
+                r.AssignedTeamId,
+                r.SubmittedAtUtc,
+                r.DueAtUtc,
+                r.ResolvedAtUtc
+            })
+            .ToListAsync(ct);
 
         var totalReports = allReports.Count;
         var newReports = allReports.Count(r => r.Status == ReportStatus.Submitted);
@@ -1140,7 +1207,10 @@ public class ReportService(
         var resolvedReports = allReports.Count(r => r.Status == ReportStatus.Resolved);
         var rejectedReports = allReports.Count(r =>
             r.Status is ReportStatus.Rejected or ReportStatus.Duplicate);
-        var overdueReports = allReports.Count(r => IsReportOverdue(r, now));
+        var overdueReports = allReports.Count(r =>
+            r.DueAtUtc.HasValue &&
+            r.DueAtUtc.Value < now &&
+            r.Status is not (ReportStatus.Resolved or ReportStatus.Rejected or ReportStatus.Duplicate or ReportStatus.Withdrawn));
 
         var totalResidents = await db.UserRoles
             .AsNoTracking()
@@ -1155,7 +1225,7 @@ public class ReportService(
             .CountAsync(t => t.IsActive, ct);
 
         var byCategory = allReports
-            .GroupBy(r => r.Category.Name)
+            .GroupBy(r => r.CategoryName)
             .Select(g => new ChartItemDto(g.Key, g.Count()))
             .OrderByDescending(x => x.Count)
             .ToList();
@@ -1239,13 +1309,29 @@ public class ReportService(
 
         var query = db.CommunityReports
             .AsNoTracking()
-            .Include(r => r.Category)
-            .Include(r => r.AssignedTeam)
-            .Include(r => r.AssignedWorker)
             .AsQueryable();
 
         query = ApplyReportFilters(query, filter);
-        var reports = await query.OrderByDescending(r => r.SubmittedAtUtc).Take(2000).ToListAsync(ct);
+        var reports = await query
+            .OrderByDescending(r => r.SubmittedAtUtc)
+            .Take(2000)
+            .Select(r => new
+            {
+                r.ReferenceNumber,
+                r.Title,
+                CategoryName = r.Category.Name,
+                r.Priority,
+                r.Status,
+                r.AreaOrWard,
+                r.AddressDescription,
+                r.Latitude,
+                r.Longitude,
+                AssignedTeamName = r.AssignedTeam != null ? r.AssignedTeam.Name : null,
+                AssignedWorkerName = r.AssignedWorker != null ? r.AssignedWorker.FullName : null,
+                r.SubmittedAtUtc,
+                r.ResolvedAtUtc
+            })
+            .ToListAsync(ct);
 
         var sb = new StringBuilder();
         sb.AppendLine("ReferenceNumber,Title,Category,Priority,Status,AreaOrWard,AddressDescription,Latitude,Longitude,AssignedTeam,AssignedWorker,SubmittedAtUtc,ResolvedAtUtc");
@@ -1255,15 +1341,15 @@ public class ReportService(
             sb.AppendLine(string.Join(",",
                 EscapeCsv(r.ReferenceNumber),
                 EscapeCsv(r.Title),
-                EscapeCsv(r.Category.Name),
+                EscapeCsv(r.CategoryName),
                 EscapeCsv(r.Priority.ToString()),
                 EscapeCsv(r.Status.ToString()),
                 EscapeCsv(r.AreaOrWard ?? ""),
                 EscapeCsv(r.AddressDescription),
                 r.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 r.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                EscapeCsv(r.AssignedTeam?.Name ?? "Unassigned"),
-                EscapeCsv(r.AssignedWorker?.FullName ?? "Unassigned"),
+                EscapeCsv(r.AssignedTeamName ?? "Unassigned"),
+                EscapeCsv(r.AssignedWorkerName ?? "Unassigned"),
                 r.SubmittedAtUtc.ToString("O"),
                 r.ResolvedAtUtc?.ToString("O") ?? ""));
         }
@@ -1432,6 +1518,16 @@ public class ReportService(
 
         return $"FXT-{now:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
     }
+
+    private static bool IsAdminOrStaff(IReadOnlyList<string> roles) =>
+        roles.Contains(RoleNames.Administrator) || roles.Contains(RoleNames.MunicipalStaff);
+
+    private Task<List<Guid>> GetActiveWorkerTeamIdsAsync(Guid workerId, CancellationToken ct) =>
+        db.MaintenanceTeamMembers
+            .AsNoTracking()
+            .Where(m => m.WorkerId == workerId && m.IsActive)
+            .Select(m => m.TeamId)
+            .ToListAsync(ct);
 
     private static bool IsReportOverdue(CommunityReport r, DateTime now) =>
         r.DueAtUtc.HasValue &&

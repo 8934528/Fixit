@@ -106,22 +106,55 @@ else
                     @foreach (var p in _report.Photos)
                     {
                         <div class="col-6">
-                            <div class="card p-1">
+                            <div class="card p-1" role="button" @onclick="() => OpenPhotoPreviewAsync(p)">
                                 @if (_photoDataUrls.TryGetValue(p.Id, out var dataUrl) && !string.IsNullOrEmpty(dataUrl))
                                 {
-                                    <img src="@dataUrl" alt="@p.OriginalFileName" class="w-100 rounded mb-1" style="height: 110px; object-fit: cover;" />
+                                    <img src="@dataUrl" alt="@p.OriginalFileName" loading="lazy" class="w-100 rounded mb-1" style="height: 110px; object-fit: cover;" />
+                                }
+                                else if (_photoLoadFailed.Contains(p.Id))
+                                {
+                                    <div class="p-3 text-center small text-muted bg-light rounded mb-1">
+                                        <i class="bi bi-image"></i> Unavailable
+                                    </div>
                                 }
                                 else
                                 {
                                     <div class="p-3 text-center small text-muted bg-light rounded mb-1">
-                                        <i class="bi bi-image"></i>
+                                        <span class="spinner-border spinner-border-sm"></span>
                                     </div>
                                 }
-                                <span class="fixit-badge fixit-badge-neutral">@p.PhotoType</span>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="fixit-badge fixit-badge-neutral">@p.PhotoType</span>
+                                    <span class="text-muted" style="font-size: 0.7rem;">@(Math.Max(1, p.FileSizeBytes / 1024)) KB</span>
+                                </div>
                             </div>
                         </div>
                     }
                 </div>
+            </div>
+        </div>
+    }
+
+    @if (_previewPhoto is not null)
+    {
+        <div class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+             style="background: rgba(0,0,0,0.75); z-index: 1080;"
+             @onclick="ClosePhotoPreview">
+            <div class="card p-2 w-100" style="max-width: 480px;" @onclick:stopPropagation="true">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold text-truncate">@(_previewPhoto.Caption ?? _previewPhoto.OriginalFileName)</span>
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="ClosePhotoPreview"></button>
+                </div>
+                @if (!string.IsNullOrEmpty(_previewFullDataUrl))
+                {
+                    <img src="@_previewFullDataUrl" alt="@_previewPhoto.OriginalFileName" class="w-100 rounded" style="max-height: 70vh; object-fit: contain;" />
+                }
+                else
+                {
+                    <div class="p-4 text-center small text-muted">
+                        <span class="spinner-border spinner-border-sm me-2"></span>Loading full photograph...
+                    </div>
+                }
             </div>
         </div>
     }
@@ -203,6 +236,9 @@ else
 
     private ReportDetailDto? _report;
     private Dictionary<Guid, string?> _photoDataUrls = new();
+    private HashSet<Guid> _photoLoadFailed = [];
+    private ReportPhotoDto? _previewPhoto;
+    private string? _previewFullDataUrl;
     private string _additionalInfo = string.Empty;
     private string _completionNote = string.Empty;
     private bool _loading = true;
@@ -215,14 +251,11 @@ else
     private async Task LoadReportAsync()
     {
         _loading = true;
+        _photoDataUrls.Clear();
+        _photoLoadFailed.Clear();
         try
         {
             _report = await Api.GetReportDetailAsync(Id);
-            foreach (var p in _report.Photos)
-            {
-                var url = await Api.GetPhotoDataUrlAsync(p.DownloadUrl);
-                _photoDataUrls[p.Id] = url;
-            }
         }
         catch (Exception ex)
         {
@@ -231,7 +264,50 @@ else
         finally
         {
             _loading = false;
+            StateHasChanged();
         }
+
+        if (_report is not null && _report.Photos.Count > 0)
+        {
+            _ = LoadPhotoThumbnailsLazilyAsync(_report.Photos);
+        }
+    }
+
+    private async Task LoadPhotoThumbnailsLazilyAsync(List<ReportPhotoDto> photos)
+    {
+        foreach (var p in photos)
+        {
+            var url = await Api.GetPhotoDataUrlAsync(p.ThumbnailUrl ?? p.DownloadUrl);
+            if (!string.IsNullOrEmpty(url))
+            {
+                _photoDataUrls[p.Id] = url;
+            }
+            else
+            {
+                _photoLoadFailed.Add(p.Id);
+            }
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task OpenPhotoPreviewAsync(ReportPhotoDto photo)
+    {
+        _previewPhoto = photo;
+        _previewFullDataUrl = _photoDataUrls.TryGetValue(photo.Id, out var thumb) ? thumb : null;
+        StateHasChanged();
+
+        var fullUrl = await Api.GetPhotoDataUrlAsync(photo.DownloadUrl);
+        if (_previewPhoto?.Id == photo.Id && !string.IsNullOrEmpty(fullUrl))
+        {
+            _previewFullDataUrl = fullUrl;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void ClosePhotoPreview()
+    {
+        _previewPhoto = null;
+        _previewFullDataUrl = null;
     }
 
     private async Task HandleAppendInfo()

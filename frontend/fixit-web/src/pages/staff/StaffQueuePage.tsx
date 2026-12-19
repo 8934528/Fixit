@@ -21,6 +21,7 @@ import {
   UpdateStatusModal,
 } from '../../components/modals/ReportActionModals';
 import { useToast } from '../../contexts/ToastContext';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import '../../styles/pages/staff-queue.css';
 
 type QueueTab = 'new' | 'review' | 'unassigned' | 'priority' | 'overdue';
@@ -53,6 +54,8 @@ export const StaffQueuePage: React.FC = () => {
   const [categoryId, setCategoryId] = useState('');
   const [priority, setPriority] = useState<ReportPriority | ''>('');
   const [areaOrWard, setAreaOrWard] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const debouncedArea = useDebouncedValue(areaOrWard, 300);
 
   // Quick triage modals
   const [assignTarget, setAssignTarget] = useState<ReportDetail | null>(null);
@@ -75,11 +78,11 @@ export const StaffQueuePage: React.FC = () => {
 
     reportsApi
       .getReports({
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         status: statusParam,
         categoryId: categoryId || undefined,
         priority: priority || undefined,
-        areaOrWard: areaOrWard.trim() || undefined,
+        areaOrWard: debouncedArea.trim() || undefined,
         sortBy: activeTab === 'priority' ? 'Priority' : 'SubmittedAtUtc',
         sortDescending: true,
         pageNumber: 1,
@@ -106,7 +109,7 @@ export const StaffQueuePage: React.FC = () => {
         showToast('Error', err instanceof Error ? err.message : 'Failed to load queue', 'error')
       )
       .finally(() => setLoading(false));
-  }, [activeTab, areaOrWard, categoryId, priority, search, showToast]);
+  }, [activeTab, categoryId, debouncedArea, debouncedSearch, priority, showToast]);
 
   useEffect(() => {
     loadQueue();

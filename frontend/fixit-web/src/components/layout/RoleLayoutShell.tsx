@@ -15,10 +15,23 @@ export const RoleLayoutShell: React.FC = () => {
 
   useEffect(() => {
     if (!user) return;
-    notificationsApi
-      .getMy(true)
-      .then((list) => setUnreadCount(list.length))
-      .catch(() => {});
+    let active = true;
+
+    const refreshUnread = () => {
+      notificationsApi
+        .getMy(true)
+        .then((list) => {
+          if (active) setUnreadCount(list.length);
+        })
+        .catch(() => {});
+    };
+
+    refreshUnread();
+    window.addEventListener('fixit:notifications-changed', refreshUnread);
+    return () => {
+      active = false;
+      window.removeEventListener('fixit:notifications-changed', refreshUnread);
+    };
   }, [user]);
 
   const handleLogout = async () => {

@@ -86,6 +86,7 @@ public class ReportPhotoDto
     public string UploadedByName { get; set; } = string.Empty;
     public DateTime UploadedAtUtc { get; set; }
     public string DownloadUrl { get; set; } = string.Empty;
+    public string? ThumbnailUrl { get; set; }
 }
 
 public class ReportStatusHistoryDto

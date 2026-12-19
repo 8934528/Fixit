@@ -110,7 +110,8 @@ public record ReportPhotoDto(
     string? Caption,
     string UploadedByName,
     DateTime UploadedAtUtc,
-    string DownloadUrl
+    string DownloadUrl,
+    string ThumbnailUrl
 );
 
 public record ReportStatusHistoryDto(

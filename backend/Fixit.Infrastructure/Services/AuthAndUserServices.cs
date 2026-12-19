@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Fixit.Applications.DTOs;
 using Fixit.Applications.Exceptions;
 using Fixit.Applications.Interfaces;
@@ -208,20 +209,7 @@ public class AuthService(
         }
         else
         {
-            var activeTokens = await db.RefreshTokens
-                .Where(rt => rt.UserId == userId && rt.RevokedAtUtc == null)
-                .ToListAsync(ct);
-
-            var now = DateTime.UtcNow;
-            foreach (var t in activeTokens)
-            {
-                t.RevokedAtUtc = now;
-            }
-
-            if (activeTokens.Count > 0)
-            {
-                await db.SaveChangesAsync(ct);
-            }
+            await RevokeAllUserRefreshTokensAsync(db, userId, ct);
         }
 
         await auditService.LogAsync(
@@ -246,7 +234,7 @@ public class AuthService(
             return "If an active account matches that email, a reset token has been generated.";
         }
 
-        var rawResetCode = Random.Shared.Next(100000, 999999).ToString();
+        var rawResetCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
         user.PasswordResetTokenHash = passwordHasher.HashToken(rawResetCode);
         user.PasswordResetExpiresUtc = DateTime.UtcNow.AddMinutes(30);
         await db.SaveChangesAsync(ct);
@@ -288,13 +276,8 @@ public class AuthService(
         user.LockoutEndUtc = null;
         user.UpdatedAtUtc = DateTime.UtcNow;
 
-        var activeTokens = await db.RefreshTokens.Where(rt => rt.UserId == user.Id && rt.RevokedAtUtc == null).ToListAsync(ct);
-        foreach (var token in activeTokens)
-        {
-            token.RevokedAtUtc = DateTime.UtcNow;
-        }
-
         await db.SaveChangesAsync(ct);
+        await RevokeAllUserRefreshTokensAsync(db, user.Id, ct);
 
         await auditService.LogAsync(
             user.Id,
@@ -323,6 +306,7 @@ public class AuthService(
         user.PasswordHash = passwordHasher.HashPassword(request.NewPassword);
         user.UpdatedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await RevokeAllUserRefreshTokensAsync(db, user.Id, ct);
 
         await auditService.LogAsync(
             user.Id,
@@ -349,6 +333,14 @@ public class AuthService(
         }
     }
 
+    internal static Task RevokeAllUserRefreshTokensAsync(FixitDbContext db, Guid userId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        return db.RefreshTokens
+            .Where(rt => rt.UserId == userId && rt.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(rt => rt.RevokedAtUtc, now), ct);
+    }
+
     internal static UserProfileDto MapUserProfile(User user, IReadOnlyList<string> roles) =>
         new(
             user.Id,
@@ -370,15 +362,24 @@ public class UserService(
 {
     public async Task<UserProfileDto> GetProfileAsync(Guid userId, CancellationToken ct = default)
     {
-        var user = await db.Users
+        var profile = await db.Users
             .AsNoTracking()
-            .Include(u => u.UserRoles)
-            .ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u => u.Id == userId, ct)
+            .Where(u => u.Id == userId)
+            .Select(u => new UserProfileDto(
+                u.Id,
+                u.FullName,
+                u.Email,
+                u.PhoneNumber,
+                u.ResidentialArea,
+                u.Department,
+                u.Status,
+                u.UserRoles.Select(ur => ur.Role.Name).Distinct().ToList(),
+                u.CreatedAtUtc,
+                u.LastLoginAtUtc))
+            .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("User not found.");
 
-        var roles = user.UserRoles.Select(ur => ur.Role.Name).Distinct().ToList();
-        return AuthService.MapUserProfile(user, roles);
+        return profile;
     }
 
     public async Task<UserProfileDto> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, string? ipAddress, CancellationToken ct = default)
@@ -415,8 +416,6 @@ public class UserService(
     {
         var query = db.Users
             .AsNoTracking()
-            .Include(u => u.UserRoles)
-            .ThenInclude(ur => ur.Role)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
@@ -452,15 +451,22 @@ public class UserService(
         var size = Math.Clamp(filter.PageSize, 1, 100);
         var total = await query.CountAsync(ct);
 
-        var users = await query
+        var items = await query
             .OrderByDescending(u => u.CreatedAtUtc)
             .Skip((page - 1) * size)
             .Take(size)
+            .Select(u => new UserProfileDto(
+                u.Id,
+                u.FullName,
+                u.Email,
+                u.PhoneNumber,
+                u.ResidentialArea,
+                u.Department,
+                u.Status,
+                u.UserRoles.Select(ur => ur.Role.Name).Distinct().ToList(),
+                u.CreatedAtUtc,
+                u.LastLoginAtUtc))
             .ToListAsync(ct);
-
-        var items = users
-            .Select(u => AuthService.MapUserProfile(u, u.UserRoles.Select(ur => ur.Role.Name).Distinct().ToList()))
-            .ToList();
 
         return new PagedResult<UserProfileDto>
         {
@@ -569,16 +575,12 @@ public class UserService(
         user.UserRoles.Clear();
         user.UserRoles.Add(new UserRole { UserId = user.Id, RoleId = role.Id, Role = role });
 
+        await db.SaveChangesAsync(ct);
+
         if (user.Status != AccountStatus.Active)
         {
-            var activeTokens = await db.RefreshTokens.Where(rt => rt.UserId == user.Id && rt.RevokedAtUtc == null).ToListAsync(ct);
-            foreach (var token in activeTokens)
-            {
-                token.RevokedAtUtc = DateTime.UtcNow;
-            }
+            await AuthService.RevokeAllUserRefreshTokensAsync(db, user.Id, ct);
         }
-
-        await db.SaveChangesAsync(ct);
 
         await auditService.LogAsync(
             adminId,
@@ -621,16 +623,13 @@ public class UserService(
             user.FailedLoginAttempts = 0;
             user.LockoutEndUtc = null;
         }
-        else
-        {
-            var tokens = await db.RefreshTokens.Where(rt => rt.UserId == user.Id && rt.RevokedAtUtc == null).ToListAsync(ct);
-            foreach (var t in tokens)
-            {
-                t.RevokedAtUtc = DateTime.UtcNow;
-            }
-        }
 
         await db.SaveChangesAsync(ct);
+
+        if (status != AccountStatus.Active)
+        {
+            await AuthService.RevokeAllUserRefreshTokensAsync(db, user.Id, ct);
+        }
 
         var roles = user.UserRoles.Select(ur => ur.Role.Name).Distinct().ToList();
         await auditService.LogAsync(

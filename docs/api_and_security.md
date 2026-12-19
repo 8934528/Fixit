@@ -52,7 +52,7 @@ On initial startup, the database seeder provisions the system roles, standard re
 ## 3. Security Information
 
 - **Server Checks:** The server verifies user roles, report ownership, and status transition rules on every request.
-- **Safe Photo Uploads:** Only `JPEG`, `PNG`, and `WEBP` images up to 5 MB are allowed. Files are renamed with GUIDs and stored outside the public web folder.
+- **Safe Photo Uploads & PostgreSQL Storage:** Only validated `JPEG`, `PNG`, and `WEBP` images up to 5 MB per original photograph (max 5 per upload, 10 per report) are accepted via bounded zero-disk streaming multipart uploads. Images are verified by binary magic bytes and decoded via `ImageProcessingService`, EXIF/IPTC/XMP metadata is stripped, images are resized/compressed and re-encoded with thumbnails, and binary bytes are stored directly in PostgreSQL `BYTEA` (`ReportPhotoContents`, separated from `ReportPhotos` metadata). Photographs are served only through the authenticated `GET /api/reports/{reportId}/photos/{photoId}/file` endpoint (with optional `?thumbnail=true`) enforcing report-level access permissions.
 - **API Protection:** Includes rate limiting, account lockouts after 5 failed logins, strict CORS rules, and security headers.
 - **Privacy-Preserving Audit Logs:** Administrative and operational actions are recorded in a simplified, read-only audit trail accessible strictly to Administrators, without logging personal IP addresses.
 
