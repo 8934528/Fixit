@@ -268,11 +268,13 @@ public sealed class OfficialDocumentService(
             .Take(size)
             .ToListAsync(ct);
 
-        return new PagedResult<OfficialDocumentRecordDto>(
-            rows.Select(ToDto).ToList(),
-            page,
-            size,
-            total);
+        return new PagedResult<OfficialDocumentRecordDto>
+        {
+            Items = rows.Select(ToDto).ToList(),
+            PageNumber = page,
+            PageSize = size,
+            TotalCount = total
+        };
     }
 
     private async Task<string> AllocateDocumentNumberAsync(string roleCode, int year, CancellationToken ct)
@@ -393,8 +395,8 @@ public sealed class OfficialDocumentService(
             .ToDictionaryAsync(x => x.MunicipalityId, x => x.Count, ct);
 
         var teamCounts = await db.MaintenanceTeams.AsNoTracking()
-            .Where(t => munIds.Contains(t.MunicipalityId))
-            .GroupBy(t => t.MunicipalityId)
+            .Where(t => t.MunicipalityId.HasValue && munIds.Contains(t.MunicipalityId.Value))
+            .GroupBy(t => t.MunicipalityId!.Value)
             .Select(g => new { MunicipalityId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.MunicipalityId, x => x.Count, ct);
 
@@ -554,7 +556,7 @@ public sealed class OfficialDocumentService(
                 t.Name,
                 t.Code,
                 t.Department,
-                MunicipalityName = t.Municipality.Name,
+                MunicipalityName = t.Municipality != null ? t.Municipality.Name : "Unassigned",
                 ActiveMembers = t.Members.Count(m => m.IsActive)
             })
             .ToListAsync(ct);
@@ -772,8 +774,8 @@ public sealed class OfficialDocumentService(
             .ToDictionaryAsync(x => x.MunicipalityId, x => x.Count, ct);
 
         var teamsByMun = await db.MaintenanceTeams.AsNoTracking()
-            .Where(t => t.IsActive)
-            .GroupBy(t => t.MunicipalityId)
+            .Where(t => t.IsActive && t.MunicipalityId.HasValue)
+            .GroupBy(t => t.MunicipalityId!.Value)
             .Select(g => new { MunicipalityId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.MunicipalityId, x => x.Count, ct);
 
