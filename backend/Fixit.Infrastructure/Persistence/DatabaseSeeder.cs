@@ -17,6 +17,9 @@ public static class DatabaseSeeder
     {
         await db.Database.MigrateAsync(ct);
 
+        // Seed official South African municipalities
+        await MunicipalityDataSeeder.SeedAsync(db, logger, ct);
+
         // Ensure IP addresses are never stored on audit logs
         await db.AuditLogs
             .Where(a => a.IpAddress != null)
@@ -111,6 +114,10 @@ public static class DatabaseSeeder
             existingAdmin.FullName = "System Administrator";
             existingAdmin.Department = "Municipal ICT & Operations";
             existingAdmin.ResidentialArea = null;
+            existingAdmin.MunicipalityId = null;
+            existingAdmin.WardId = null;
+            existingAdmin.MunicipalityVerificationStatus = MunicipalityVerificationStatus.Verified;
+            existingAdmin.RequiresMunicipalityReview = false;
             existingAdmin.Status = AccountStatus.Active;
             existingAdmin.FailedLoginAttempts = 0;
             existingAdmin.LockoutEndUtc = null;

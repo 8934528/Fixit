@@ -7,8 +7,15 @@ public record RegisterRequest(
     [Required, MaxLength(120)] string FullName,
     [Required, EmailAddress, MaxLength(180)] string Email,
     [Required, MinLength(8), MaxLength(100)] string Password,
-    [MaxLength(30)] string? PhoneNumber,
-    [MaxLength(120)] string? ResidentialArea
+    [MaxLength(30)] string? PhoneNumber = null,
+    [MaxLength(120)] string? ResidentialArea = null,
+    Guid? MunicipalityId = null,
+    Guid? WardId = null,
+    [MaxLength(120)] string? TownOrSuburb = null,
+    bool MunicipalityNotListed = false,
+    [MaxLength(150)] string? SuggestedMunicipalityName = null,
+    SouthAfricanProvince? SuggestedProvince = null,
+    MunicipalityType? SuggestedMunicipalityType = null
 );
 
 public record LoginRequest(
@@ -48,17 +55,33 @@ public record UserProfileDto(
     string Email,
     string? PhoneNumber,
     string? ResidentialArea,
+    string? TownOrSuburb,
     string? Department,
     AccountStatus Status,
     IReadOnlyList<string> Roles,
+    Guid? MunicipalityId,
+    string? MunicipalityName,
+    string? MunicipalityCode,
+    SouthAfricanProvince? Province,
+    Guid? WardId,
+    string? WardName,
+    MunicipalityVerificationStatus MunicipalityVerificationStatus,
+    bool RequiresMunicipalityReview,
     DateTime CreatedAtUtc,
     DateTime? LastLoginAtUtc
 );
 
 public record UpdateProfileRequest(
     [Required, MaxLength(120)] string FullName,
-    [MaxLength(30)] string? PhoneNumber,
-    [MaxLength(120)] string? ResidentialArea
+    [MaxLength(30)] string? PhoneNumber = null,
+    [MaxLength(120)] string? ResidentialArea = null,
+    [MaxLength(120)] string? TownOrSuburb = null,
+    Guid? MunicipalityId = null,
+    Guid? WardId = null,
+    bool MunicipalityNotListed = false,
+    [MaxLength(150)] string? SuggestedMunicipalityName = null,
+    SouthAfricanProvince? SuggestedProvince = null,
+    MunicipalityType? SuggestedMunicipalityType = null
 );
 
 public record CreateStaffUserRequest(
@@ -67,7 +90,8 @@ public record CreateStaffUserRequest(
     [Required, MinLength(8), MaxLength(100)] string Password,
     [MaxLength(30)] string? PhoneNumber,
     [MaxLength(120)] string? Department,
-    [Required] string Role
+    [Required] string Role,
+    Guid? MunicipalityId = null
 );
 
 public record AdminUpdateUserRequest(
@@ -76,14 +100,17 @@ public record AdminUpdateUserRequest(
     [MaxLength(120)] string? ResidentialArea,
     [MaxLength(120)] string? Department,
     AccountStatus Status,
-    [Required] string Role
+    [Required] string Role,
+    Guid? MunicipalityId = null,
+    Guid? WardId = null,
+    [MaxLength(120)] string? TownOrSuburb = null
 );
 
 public record UserQueryFilter(
     string? Search = null,
     string? Role = null,
     AccountStatus? Status = null,
+    Guid? MunicipalityId = null,
     int PageNumber = 1,
     int PageSize = 15
 );
-

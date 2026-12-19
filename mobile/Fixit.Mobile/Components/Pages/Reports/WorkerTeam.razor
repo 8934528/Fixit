@@ -1,0 +1,77 @@
+@page "/worker/team"
+@inject MobileApiClient Api
+@inject MobileToastService Toast
+
+<h1 class="h5 fw-bold mb-3">My Maintenance Team</h1>
+
+@if (_loading)
+{
+    <div class="card p-4 text-center small text-muted">
+        <span class="spinner-border spinner-border-sm me-2"></span>Loading your team...
+    </div>
+}
+else if (_team is null)
+{
+    <div class="card p-4 text-center">
+        <i class="bi bi-people fs-2 mb-2" style="color: #E88B32;"></i>
+        <div class="fw-semibold mb-1">No Team Assigned</div>
+        <div class="small text-muted">You have not been assigned to a maintenance team yet.</div>
+    </div>
+}
+else
+{
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-bold">@_team.Name</span>
+            <span class="fixit-badge fixit-badge-neutral">@_team.Code</span>
+        </div>
+        <div class="card-body small">
+            <p class="text-muted mb-2">@_team.Description</p>
+            <div class="mb-1"><strong>Municipality:</strong> @(_team.MunicipalityName ?? "—")</div>
+            <div class="mb-1"><strong>Department:</strong> @_team.Department</div>
+            <div class="mb-1"><strong>Supervisor:</strong> @(_team.SupervisorName ?? "Unassigned")</div>
+            <div><strong>Coverage:</strong> @(_team.CoverageArea ?? "Assigned Municipal Area")</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Team Members (@_team.Members.Count)</div>
+        <div class="list-group list-group-flush">
+            @foreach (var m in _team.Members)
+            {
+                <div class="list-group-item d-flex justify-content-between align-items-center small">
+                    <div>
+                        <div class="fw-semibold">@m.WorkerName</div>
+                        <div class="text-muted">@m.RoleInTeam</div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(m.WorkerPhone))
+                    {
+                        <span class="text-muted">@m.WorkerPhone</span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private bool _loading = true;
+    private MaintenanceTeamDto? _team;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var teams = await Api.GetMyTeamsAsync();
+            _team = teams.FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError("Error", ex.Message);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

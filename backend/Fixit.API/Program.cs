@@ -43,7 +43,10 @@ builder.Services.AddSingleton<SecurityService>();
 builder.Services.AddSingleton<IPasswordHasher>(sp => sp.GetRequiredService<SecurityService>());
 builder.Services.AddSingleton<IJwtTokenGenerator>(sp => sp.GetRequiredService<SecurityService>());
 builder.Services.AddSingleton<IImageProcessingService, ImageProcessingService>();
+builder.Services.AddSingleton<IOfficialPdfGenerator, OfficialPdfGenerator>();
 
+builder.Services.AddScoped<IAccessControlService, AccessControlService>();
+builder.Services.AddScoped<IMunicipalityService, MunicipalityService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -51,6 +54,19 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ITeamService, TeamService>();
 builder.Services.AddScoped<IReportService, ReportService>();
+builder.Services.AddScoped<IOfficialDocumentService, OfficialDocumentService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<IGeocodingService, NominatimGeocodingService>(client =>
+{
+    var baseUrl = Environment.GetEnvironmentVariable("GEOCODING_BASE_URL") ?? "https://nominatim.openstreetmap.org/";
+    if (!baseUrl.EndsWith('/')) baseUrl += "/";
+    client.BaseAddress = new Uri(baseUrl);
+    client.Timeout = TimeSpan.FromSeconds(8);
+    var userAgent = Environment.GetEnvironmentVariable("GEOCODING_USER_AGENT")
+                    ?? "FixitCommunityReporting/1.0 (https://fixit.local)";
+    client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+    client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+});
 
 // Authentication & Role-Based Authorization
 builder.Services
@@ -75,8 +91,12 @@ builder.Services
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("AdminOnly", policy =>
         policy.RequireRole(RoleNames.Administrator))
+    .AddPolicy("MunicipalStaffOnly", policy =>
+        policy.RequireRole(RoleNames.MunicipalStaff))
     .AddPolicy("StaffOrAdmin", policy =>
         policy.RequireRole(RoleNames.Administrator, RoleNames.MunicipalStaff))
+    .AddPolicy("WorkerOrStaff", policy =>
+        policy.RequireRole(RoleNames.MunicipalStaff, RoleNames.MaintenanceWorker))
     .AddPolicy("WorkerOrStaffOrAdmin", policy =>
         policy.RequireRole(RoleNames.Administrator, RoleNames.MunicipalStaff, RoleNames.MaintenanceWorker));
 
@@ -131,7 +151,8 @@ builder.Services.AddCors(options =>
               })
               .AllowAnyHeader()
               .AllowAnyMethod()
-              .AllowCredentials();
+              .AllowCredentials()
+              .WithExposedHeaders("Content-Disposition", "X-Document-Number");
     });
 });
 

@@ -35,12 +35,14 @@ public class ReportsController(IReportService reportService) : ControllerBase
         [FromQuery] bool sortDescending = true,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 12,
+        [FromQuery] Guid? municipalityId = null,
+        [FromQuery] bool? requiresCentralReview = null,
         CancellationToken ct = default)
     {
         var filter = new ReportQueryFilter(
             search, status, categoryId, priority, assignedTeamId, assignedWorkerId,
             areaOrWard, fromDateUtc, toDateUtc, null, null, null, null,
-            sortBy, sortDescending, pageNumber, pageSize);
+            sortBy, sortDescending, pageNumber, pageSize, municipalityId, requiresCentralReview);
 
         var result = await reportService.GetReportsAsync(
             filter,
@@ -73,6 +75,8 @@ public class ReportsController(IReportService reportService) : ControllerBase
         [FromQuery] decimal? maxLat,
         [FromQuery] decimal? minLng,
         [FromQuery] decimal? maxLng,
+        [FromQuery] Guid? municipalityId = null,
+        [FromQuery] bool? requiresCentralReview = null,
         CancellationToken ct = default)
     {
         var filter = new ReportQueryFilter(
@@ -83,7 +87,9 @@ public class ReportsController(IReportService reportService) : ControllerBase
             MinLat: minLat,
             MaxLat: maxLat,
             MinLng: minLng,
-            MaxLng: maxLng);
+            MaxLng: maxLng,
+            MunicipalityId: municipalityId,
+            RequiresCentralReview: requiresCentralReview);
 
         var markers = await reportService.GetMapMarkersAsync(
             filter,
@@ -102,6 +108,8 @@ public class ReportsController(IReportService reportService) : ControllerBase
         [FromQuery] Guid? categoryId,
         [FromQuery] ReportPriority? priority,
         [FromQuery] Guid? assignedTeamId,
+        [FromQuery] Guid? municipalityId = null,
+        [FromQuery] bool? requiresCentralReview = null,
         CancellationToken ct = default)
     {
         var filter = new ReportQueryFilter(
@@ -109,7 +117,9 @@ public class ReportsController(IReportService reportService) : ControllerBase
             Status: status,
             CategoryId: categoryId,
             Priority: priority,
-            AssignedTeamId: assignedTeamId);
+            AssignedTeamId: assignedTeamId,
+            MunicipalityId: municipalityId,
+            RequiresCentralReview: requiresCentralReview);
 
         var csv = await reportService.ExportReportsCsvAsync(
             filter,
@@ -205,6 +215,13 @@ public class ReportsController(IReportService reportService) : ControllerBase
             priority = parsedPriority;
         }
 
+        Guid? wardId = null;
+        var wardRaw = upload.GetField("WardId");
+        if (!string.IsNullOrWhiteSpace(wardRaw) && Guid.TryParse(wardRaw, out var parsedWardId))
+        {
+            wardId = parsedWardId;
+        }
+
         var request = new CreateReportRequest(
             title,
             description,
@@ -214,7 +231,9 @@ public class ReportsController(IReportService reportService) : ControllerBase
             addressDescription,
             upload.GetField("AreaOrWard"),
             priority,
-            upload.GetField("ClientSubmissionKey"));
+            upload.GetField("ClientSubmissionKey"),
+            wardId,
+            upload.GetField("TownOrSuburb"));
 
         var primaryRole = this.GetCurrentUserRoles().FirstOrDefault() ?? RoleNames.Resident;
 
@@ -279,7 +298,7 @@ public class ReportsController(IReportService reportService) : ControllerBase
     }
 
     [HttpPost("{id:guid}/assign")]
-    [Authorize(Policy = "StaffOrAdmin")]
+    [Authorize(Policy = "MunicipalStaffOnly")]
     public async Task<ActionResult<ApiResponse<ReportDetailDto>>> Assign(
         Guid id,
         [FromBody] AssignReportRequest request,
@@ -296,8 +315,25 @@ public class ReportsController(IReportService reportService) : ControllerBase
         return Ok(ApiResponse<ReportDetailDto>.Ok(updated, "Report assigned to maintenance team."));
     }
 
+    [HttpPatch("{id:guid}/municipality")]
+    [Authorize(Policy = "AdminOnly")]
+    public async Task<ActionResult<ApiResponse<ReportDetailDto>>> AssignMunicipality(
+        Guid id,
+        [FromBody] AssignReportMunicipalityRequest request,
+        CancellationToken ct)
+    {
+        var updated = await reportService.AssignReportMunicipalityAsync(
+            id,
+            request,
+            this.GetCurrentUserId(),
+            this.GetCurrentUserEmail(),
+            ct);
+
+        return Ok(ApiResponse<ReportDetailDto>.Ok(updated, "Report assigned to verified municipality."));
+    }
+
     [HttpPost("{id:guid}/acknowledge")]
-    [Authorize(Policy = "WorkerOrStaffOrAdmin")]
+    [Authorize(Policy = "WorkerOrStaff")]
     public async Task<ActionResult<ApiResponse<ReportDetailDto>>> Acknowledge(Guid id, CancellationToken ct)
     {
         var updated = await reportService.AcknowledgeAssignmentAsync(
@@ -310,7 +346,7 @@ public class ReportsController(IReportService reportService) : ControllerBase
     }
 
     [HttpPatch("{id:guid}/status")]
-    [Authorize(Policy = "WorkerOrStaffOrAdmin")]
+    [Authorize(Policy = "WorkerOrStaff")]
     public async Task<ActionResult<ApiResponse<ReportDetailDto>>> UpdateStatus(
         Guid id,
         [FromBody] UpdateReportStatusRequest request,

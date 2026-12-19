@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { RoleName, UserProfile } from '../types/models';
+import type { MunicipalityType, RoleName, SouthAfricanProvince, UserProfile } from '../types/models';
 
 export interface RegisterPayload {
   fullName: string;
@@ -7,6 +7,13 @@ export interface RegisterPayload {
   password: string;
   phoneNumber?: string;
   residentialArea?: string;
+  municipalityId?: string;
+  wardId?: string;
+  townOrSuburb?: string;
+  municipalityNotListed?: boolean;
+  suggestedMunicipalityName?: string;
+  suggestedProvince?: SouthAfricanProvince;
+  suggestedMunicipalityType?: MunicipalityType;
 }
 
 export interface AuthContextValue {

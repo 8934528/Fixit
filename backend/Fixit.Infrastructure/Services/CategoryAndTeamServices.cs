@@ -127,37 +127,114 @@ public class CategoryService(FixitDbContext db, IAuditService auditService) : IC
     }
 }
 
-public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamService
+public class TeamService(
+    FixitDbContext db,
+    IAccessControlService accessControl,
+    INotificationService notificationService,
+    IAuditService auditService) : ITeamService
 {
-    public async Task<IReadOnlyList<MaintenanceTeamDto>> GetTeamsAsync(bool includeInactive = false, CancellationToken ct = default)
+    public async Task<IReadOnlyList<MaintenanceTeamDto>> GetTeamsAsync(
+        Guid actorId,
+        bool includeInactive = false,
+        Guid? municipalityIdFilter = null,
+        CancellationToken ct = default)
     {
+        var context = await accessControl.GetUserContextAsync(actorId, ct);
         var query = db.MaintenanceTeams.AsNoTracking().AsQueryable();
 
-        if (!includeInactive)
+        if (context.IsAdministrator)
         {
-            query = query.Where(t => t.IsActive);
+            if (municipalityIdFilter.HasValue)
+            {
+                query = query.Where(t => t.MunicipalityId == municipalityIdFilter.Value);
+            }
+
+            if (!includeInactive)
+            {
+                query = query.Where(t => t.IsActive);
+            }
+        }
+        else if (context.IsMunicipalStaff)
+        {
+            var staffMunicipalityId = accessControl.RequireMunicipalStaffMunicipality(context);
+            query = query.Where(t => t.MunicipalityId == staffMunicipalityId);
+
+            if (!includeInactive)
+            {
+                query = query.Where(t => t.IsActive);
+            }
+        }
+        else if (context.IsMaintenanceWorker)
+        {
+            if (!context.ActiveTeamId.HasValue || !context.MunicipalityId.HasValue)
+            {
+                return [];
+            }
+
+            var activeTeamId = context.ActiveTeamId.Value;
+            var workerMunicipalityId = context.MunicipalityId.Value;
+            query = query.Where(t =>
+                t.Id == activeTeamId &&
+                t.MunicipalityId == workerMunicipalityId &&
+                t.IsActive);
+        }
+        else
+        {
+            throw new ForbiddenAccessException("You do not have permission to view maintenance teams.");
         }
 
         return await ProjectTeamsToDto(query.OrderBy(t => t.Name)).ToListAsync(ct);
     }
 
-    public async Task<MaintenanceTeamDto> GetTeamByIdAsync(Guid teamId, CancellationToken ct = default)
+    public async Task<MaintenanceTeamDto> GetTeamByIdAsync(Guid teamId, Guid actorId, CancellationToken ct = default)
     {
-        var team = await ProjectTeamsToDto(db.MaintenanceTeams.AsNoTracking().Where(t => t.Id == teamId))
-            .FirstOrDefaultAsync(ct)
+        var context = await accessControl.GetUserContextAsync(actorId, ct);
+        var teamEntity = await db.MaintenanceTeams.AsNoTracking().FirstOrDefaultAsync(t => t.Id == teamId, ct)
             ?? throw new NotFoundException("Maintenance team not found.");
 
-        return team;
+        accessControl.EnsureCanViewTeam(context, teamEntity);
+
+        return await ProjectTeamsToDto(db.MaintenanceTeams.AsNoTracking().Where(t => t.Id == teamId))
+            .FirstAsync(ct);
     }
 
     public async Task<MaintenanceTeamDto> CreateTeamAsync(UpsertMaintenanceTeamRequest request, Guid actorId, string actorEmail, CancellationToken ct = default)
     {
-        var code = request.Code.Trim().ToUpperInvariant();
-        if (await db.MaintenanceTeams.AnyAsync(t => t.Code == code, ct))
+        var context = await accessControl.GetUserContextAsync(actorId, ct);
+        var staffMunicipalityId = accessControl.RequireMunicipalStaffMunicipality(context);
+
+        var staffMunicipality = await db.Municipalities
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == staffMunicipalityId && m.IsActive && !m.IsArchived, ct)
+            ?? throw new ForbiddenAccessException("Your municipality is not active.");
+
+        if (staffMunicipality.Type != MunicipalityType.Local)
         {
-            throw new ConflictException($"A maintenance team with code '{code}' already exists.");
+            throw new AppValidationException("Maintenance Teams must belong to a Local Municipality.");
         }
 
+        var code = request.Code.Trim().ToUpperInvariant();
+        if (await db.MaintenanceTeams.AnyAsync(t => t.MunicipalityId == staffMunicipalityId && t.Code == code, ct))
+        {
+            throw new ConflictException($"A maintenance team with code '{code}' already exists in your municipality.");
+        }
+
+        if (request.SupervisorId.HasValue)
+        {
+            var validSupervisor = await db.Users
+                .AsNoTracking()
+                .AnyAsync(u =>
+                    u.Id == request.SupervisorId.Value &&
+                    u.MunicipalityId == staffMunicipalityId &&
+                    u.Status == AccountStatus.Active, ct);
+
+            if (!validSupervisor)
+            {
+                throw new AppValidationException("Selected supervisor must be an active user belonging to your municipality.");
+            }
+        }
+
+        var now = DateTime.UtcNow;
         var team = new MaintenanceTeam
         {
             Name = request.Name.Trim(),
@@ -165,10 +242,13 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
             Department = request.Department.Trim(),
             Description = request.Description.Trim(),
             CoverageArea = request.CoverageArea?.Trim(),
+            MunicipalityId = staffMunicipalityId,
+            CreatedByUserId = actorId,
+            RequiresMunicipalityReview = false,
             SupervisorId = request.SupervisorId,
             IsActive = request.IsActive,
-            CreatedAtUtc = DateTime.UtcNow,
-            UpdatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
         };
 
         db.MaintenanceTeams.Add(team);
@@ -177,25 +257,43 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
         await auditService.LogAsync(
             actorId,
             actorEmail,
-            RoleNames.Administrator,
+            RoleNames.MunicipalStaff,
             "MaintenanceTeamCreated",
             nameof(MaintenanceTeam),
             team.Id.ToString(),
-            $"Created maintenance team '{team.Name}' ({team.Code}).",
+            $"Created maintenance team '{team.Name}' ({team.Code}) in municipality {staffMunicipalityId}.",
             ct: ct);
 
-        return await GetTeamByIdAsync(team.Id, ct);
+        return await GetTeamByIdAsync(team.Id, actorId, ct);
     }
 
     public async Task<MaintenanceTeamDto> UpdateTeamAsync(Guid teamId, UpsertMaintenanceTeamRequest request, Guid actorId, string actorEmail, CancellationToken ct = default)
     {
+        var context = await accessControl.GetUserContextAsync(actorId, ct);
         var team = await db.MaintenanceTeams.FirstOrDefaultAsync(t => t.Id == teamId, ct)
             ?? throw new NotFoundException("Maintenance team not found.");
 
+        accessControl.EnsureCanManageTeam(context, team);
+
         var code = request.Code.Trim().ToUpperInvariant();
-        if (await db.MaintenanceTeams.AnyAsync(t => t.Id != teamId && t.Code == code, ct))
+        if (await db.MaintenanceTeams.AnyAsync(t => t.Id != teamId && t.MunicipalityId == team.MunicipalityId && t.Code == code, ct))
         {
-            throw new ConflictException($"Another maintenance team already uses code '{code}'.");
+            throw new ConflictException($"Another maintenance team in your municipality already uses code '{code}'.");
+        }
+
+        if (request.SupervisorId.HasValue)
+        {
+            var validSupervisor = await db.Users
+                .AsNoTracking()
+                .AnyAsync(u =>
+                    u.Id == request.SupervisorId.Value &&
+                    u.MunicipalityId == team.MunicipalityId &&
+                    u.Status == AccountStatus.Active, ct);
+
+            if (!validSupervisor)
+            {
+                throw new AppValidationException("Selected supervisor must be an active user belonging to your municipality.");
+            }
         }
 
         team.Name = request.Name.Trim();
@@ -212,31 +310,60 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
         await auditService.LogAsync(
             actorId,
             actorEmail,
-            RoleNames.Administrator,
+            RoleNames.MunicipalStaff,
             "MaintenanceTeamUpdated",
             nameof(MaintenanceTeam),
             team.Id.ToString(),
             $"Updated maintenance team '{team.Name}'.",
             ct: ct);
 
-        return await GetTeamByIdAsync(team.Id, ct);
+        return await GetTeamByIdAsync(team.Id, actorId, ct);
     }
 
     public async Task<MaintenanceTeamDto> AddMemberAsync(Guid teamId, AddTeamMemberRequest request, Guid actorId, string actorEmail, CancellationToken ct = default)
     {
+        var context = await accessControl.GetUserContextAsync(actorId, ct);
         var team = await db.MaintenanceTeams.FirstOrDefaultAsync(t => t.Id == teamId, ct)
             ?? throw new NotFoundException("Maintenance team not found.");
+
+        accessControl.EnsureCanManageTeam(context, team);
 
         var worker = await db.Users
             .AsNoTracking()
             .Where(u => u.Id == request.WorkerId)
-            .Select(u => new { u.Id, u.Email, u.Status })
+            .Select(u => new
+            {
+                u.Id,
+                u.Email,
+                u.Status,
+                u.MunicipalityId,
+                IsMaintenanceWorker = u.UserRoles.Any(ur => ur.Role.Name == RoleNames.MaintenanceWorker)
+            })
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Worker user not found.");
 
+        if (!worker.IsMaintenanceWorker)
+        {
+            throw new AppValidationException("Only users with the MaintenanceWorker role can be added to a maintenance team.");
+        }
+
         if (worker.Status != AccountStatus.Active)
         {
-            throw new AppValidationException("Only active users can be added to a maintenance team.");
+            throw new AppValidationException("Only active maintenance workers can be added to a maintenance team.");
+        }
+
+        if (worker.MunicipalityId != team.MunicipalityId)
+        {
+            throw new ForbiddenAccessException("Cannot add a maintenance worker from another municipality to this team.");
+        }
+
+        var activeInAnotherTeam = await db.MaintenanceTeamMembers
+            .AsNoTracking()
+            .AnyAsync(m => m.WorkerId == request.WorkerId && m.TeamId != teamId && m.IsActive, ct);
+
+        if (activeInAnotherTeam)
+        {
+            throw new ConflictException("This maintenance worker is already assigned to another active team. Remove them from their current team before reassigning.");
         }
 
         var existing = await db.MaintenanceTeamMembers
@@ -261,24 +388,37 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
 
         await db.SaveChangesAsync(ct);
 
+        await notificationService.CreateNotificationAsync(
+            request.WorkerId,
+            null,
+            $"Assigned to Team: {team.Name}",
+            $"You have been added to maintenance team '{team.Name}' ({team.Code}) as {request.RoleInTeam.Trim()}.",
+            NotificationType.SystemAlert,
+            ct);
+
         await auditService.LogAsync(
             actorId,
             actorEmail,
-            RoleNames.Administrator,
+            RoleNames.MunicipalStaff,
             "TeamMemberAdded",
             nameof(MaintenanceTeam),
             teamId.ToString(),
             $"Added worker {worker.Email} to team '{team.Name}'.",
             ct: ct);
 
-        return await GetTeamByIdAsync(teamId, ct);
+        return await GetTeamByIdAsync(teamId, actorId, ct);
     }
 
     public async Task<MaintenanceTeamDto> RemoveMemberAsync(Guid teamId, Guid workerId, Guid actorId, string actorEmail, CancellationToken ct = default)
     {
+        var context = await accessControl.GetUserContextAsync(actorId, ct);
+        var team = await db.MaintenanceTeams.FirstOrDefaultAsync(t => t.Id == teamId, ct)
+            ?? throw new NotFoundException("Maintenance team not found.");
+
+        accessControl.EnsureCanManageTeam(context, team);
+
         var member = await db.MaintenanceTeamMembers
             .Include(m => m.Worker)
-            .Include(m => m.Team)
             .FirstOrDefaultAsync(m => m.TeamId == teamId && m.WorkerId == workerId, ct)
             ?? throw new NotFoundException("Team member record not found.");
 
@@ -288,14 +428,14 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
         await auditService.LogAsync(
             actorId,
             actorEmail,
-            RoleNames.Administrator,
+            RoleNames.MunicipalStaff,
             "TeamMemberRemoved",
             nameof(MaintenanceTeam),
             teamId.ToString(),
-            $"Removed worker {member.Worker.Email} from team '{member.Team.Name}'.",
+            $"Removed worker {member.Worker.Email} from team '{team.Name}'.",
             ct: ct);
 
-        return await GetTeamByIdAsync(teamId, ct);
+        return await GetTeamByIdAsync(teamId, actorId, ct);
     }
 
     private static IQueryable<MaintenanceTeamDto> ProjectTeamsToDto(IQueryable<MaintenanceTeam> query) =>
@@ -307,6 +447,11 @@ public class TeamService(FixitDbContext db, IAuditService auditService) : ITeamS
             t.Description,
             t.CoverageArea,
             t.IsActive,
+            t.MunicipalityId,
+            t.Municipality != null ? t.Municipality.Name : null,
+            t.CreatedByUserId,
+            t.CreatedByUser != null ? t.CreatedByUser.FullName : null,
+            t.RequiresMunicipalityReview,
             t.SupervisorId,
             t.Supervisor != null ? t.Supervisor.FullName : null,
             t.AssignedReports.Count(r =>

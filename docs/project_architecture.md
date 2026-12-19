@@ -1,32 +1,41 @@
-# Fixit Project Architecture
+# Project Architecture
 
-> Back to [Main README](../README.md) | See also [Full System Architecture Diagram & Workflow](system_architecture.md)
+Fixit uses a Clean Architecture backend (ASP.NET Core 10 + PostgreSQL), a React web portal, and a .NET MAUI Blazor Hybrid mobile app.
 
----
+## Backend (`backend/`)
 
-## Clean Architecture Overview
+- **`Fixit.Domain`:** Core entities, enums, and report workflow rules (`ReportWorkflowRules`).
+- **`Fixit.Shared`:** Shared API responses, pagination wrappers, role constants, and upload limits.
+- **`Fixit.Applications`:** DTOs, custom exceptions, and service interfaces.
+- **`Fixit.Infrastructure`:** `FixitDbContext`, EF Core migrations, seeders (`DatabaseSeeder`, `MunicipalityDataSeeder`, `sa_municipalities.json`), `AccessControlService`, `MunicipalityService`, `AuthService`, `UserService`, `TeamService`, `ReportService`, `OfficialDocumentService`, `OfficialPdfGenerator` (QuestPDF), `NominatimGeocodingService`, and `ImageProcessingService`.
+- **`Fixit.API`:** REST controllers, JWT auth, authorization policies, rate limiting, CORS, and Swagger UI.
 
-The backend uses **Clean Architecture**. Each project in the solution has a clear, single responsibility:
+## Clients
 
-| Project | Responsibility |
-| :--- | :--- |
-| **`Fixit.Domain`** | Core database models, enums, and status transition rules. Has zero external project dependencies. |
-| **`Fixit.Shared`** | Common API response models, pagination wrappers, role names, and file upload limits. |
-| **`Fixit.Applications`** | Data transfer objects (DTOs), custom application exceptions, and service interfaces. |
-| **`Fixit.Infrastructure`** | Database context, EF Core migrations, initial system seeder (roles, categories, default Administrator), password hashing, JWT tokens, image processing & PostgreSQL `BYTEA` photo storage, and service implementations. |
-| **`Fixit.API`** | API controllers, `.env` loader, global error middleware, CORS, rate limiting, and Swagger setup. |
+- **Web Portal (`frontend/fixit-web/`):** Role-specific layouts for Administrator, Municipal Staff, Maintenance Worker, and Resident. Uses `MunicipalitySelector` for Province → District Municipality → Local Municipality → Ward/Suburb selection.
+- **Mobile App (`mobile/Fixit.Mobile/`):** .NET MAUI Blazor Hybrid app for Residents (registration, reporting, GPS, camera, offline drafts) and Maintenance Workers (assigned tasks and My Team).
 
----
+## South African Municipality Structure
 
-## Frontend & Mobile Clients
+```text
+South Africa → Province (9) → District Municipality (44) → Local Municipality (205) → Ward / Town / Suburb
+```
 
-- **`frontend/fixit-web` (Municipal & Resident Web Portal):** Built with React, TypeScript, Vite, and Bootstrap 5. Provides Resident self-registration (`/register`) and report submission/tracking, alongside role-based operational views for Administrators (including Staff & Worker account provisioning), Municipal Staff, and Maintenance Workers.
-- **`mobile/Fixit.Mobile` (Resident Mobile App):** Built with .NET 10 MAUI Blazor Hybrid. Enables residents to self-register, sign in, capture photos, lock GPS coordinates, save offline drafts, and track repair progress.
+- **249 official municipalities** from the **Municipal Demarcation Board (MDB)** are seeded into PostgreSQL from `sa_municipalities.json` (44 District and 205 Local).
+- Local municipalities link to their parent District via `DistrictMunicipalityId`. District municipalities have `DistrictMunicipalityId = null`.
+- Maintenance Workers and Maintenance Teams belong to a Local Municipality.
+- Residents who cannot find their municipality can select **Other / Municipality not listed** to submit a pending `MunicipalitySuggestion`. Until approved by an Administrator, their reports are flagged `RequiresCentralReview = true`.
 
----
+## Core Database Entities
 
-## Related Documentation
+- **Municipalities:** `Municipality`, `Ward`, `MunicipalitySuggestion`, `ReferenceDataImport`.
+- **Users & Teams:** `User`, `Role`, `UserRole`, `MaintenanceTeam`, `MaintenanceTeamMember`, `RefreshToken`.
+- **Reports & Photos:** `ReportCategory`, `CommunityReport`, `ReportAssignment`, `ReportStatusHistory`, `ReportComment`, `ReportPhoto`, `ReportPhotoContent`.
+- **Operations:** `Notification`, `NotificationPreference`, `AuditLog`, `OfficialDocumentRecord`, `OfficialDocumentSequence`.
 
-- **Full Architecture Diagram & Status Workflow:** [docs/system_architecture.md](system_architecture.md)
-- **Installation & Setup Guide:** [docs/setup_guide.md](setup_guide.md)
-- **API, Authentication & Security Guide:** [docs/api_and_security.md](api_and_security.md)
+## Report Workflow & PostgreSQL Image Storage
+
+1. Resident submits a report. The server assigns `MunicipalityId` from their verified profile.
+2. Municipal Staff in that municipality receive a notification, verify the report, and assign an active team in their municipality.
+3. Active team members receive a notification, acknowledge the task, update status (`InProgress` → `Resolved`), and upload progress/resolution photos.
+4. Photos are validated (`JPEG`, `PNG`, `WEBP`, max 5 MB, max 5 per upload), stripped of EXIF metadata, resized with a `WEBP` thumbnail, and stored in PostgreSQL `BYTEA` (`ReportPhotoContents`) — never in public upload folders.

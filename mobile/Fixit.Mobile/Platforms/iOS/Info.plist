@@ -45,5 +45,11 @@
     </dict>
     <key>XSAppIconAssets</key>
     <string>Assets.xcassets/appicon.appiconset</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Fixit uses your current GPS location to accurately place your infrastructure report pin on the map.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Fixit uses your camera so you can take photographs of municipal infrastructure issues.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Fixit accesses your photo library so you can attach existing photographs to your report.</string>
 </dict>
 </plist>

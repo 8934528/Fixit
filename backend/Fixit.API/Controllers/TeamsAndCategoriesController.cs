@@ -60,30 +60,22 @@ public class TeamsController(ITeamService teamService) : ControllerBase
     [HttpGet]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<MaintenanceTeamDto>>>> GetAll(
         [FromQuery] bool includeInactive = false,
+        [FromQuery] Guid? municipalityId = null,
         CancellationToken ct = default)
     {
-        var roles = this.GetCurrentUserRoles();
-        var isAdminOrStaff = roles.Contains(RoleNames.Administrator) || roles.Contains(RoleNames.MunicipalStaff);
-        var list = await teamService.GetTeamsAsync(isAdminOrStaff && includeInactive, ct);
-
-        if (!isAdminOrStaff && roles.Contains(RoleNames.MaintenanceWorker))
-        {
-            var workerId = this.GetCurrentUserId();
-            list = list.Where(t => t.Members.Any(m => m.WorkerId == workerId)).ToList();
-        }
-
+        var list = await teamService.GetTeamsAsync(this.GetCurrentUserId(), includeInactive, municipalityId, ct);
         return Ok(ApiResponse<IReadOnlyList<MaintenanceTeamDto>>.Ok(list));
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<MaintenanceTeamDto>>> GetById(Guid id, CancellationToken ct)
     {
-        var team = await teamService.GetTeamByIdAsync(id, ct);
+        var team = await teamService.GetTeamByIdAsync(id, this.GetCurrentUserId(), ct);
         return Ok(ApiResponse<MaintenanceTeamDto>.Ok(team));
     }
 
     [HttpPost]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = "MunicipalStaffOnly")]
     public async Task<ActionResult<ApiResponse<MaintenanceTeamDto>>> Create([FromBody] UpsertMaintenanceTeamRequest request, CancellationToken ct)
     {
         var created = await teamService.CreateTeamAsync(
@@ -96,7 +88,7 @@ public class TeamsController(ITeamService teamService) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = "MunicipalStaffOnly")]
     public async Task<ActionResult<ApiResponse<MaintenanceTeamDto>>> Update(
         Guid id,
         [FromBody] UpsertMaintenanceTeamRequest request,
@@ -113,7 +105,7 @@ public class TeamsController(ITeamService teamService) : ControllerBase
     }
 
     [HttpPost("{id:guid}/members")]
-    [Authorize(Policy = "StaffOrAdmin")]
+    [Authorize(Policy = "MunicipalStaffOnly")]
     public async Task<ActionResult<ApiResponse<MaintenanceTeamDto>>> AddMember(
         Guid id,
         [FromBody] AddTeamMemberRequest request,
@@ -130,7 +122,7 @@ public class TeamsController(ITeamService teamService) : ControllerBase
     }
 
     [HttpDelete("{id:guid}/members/{workerId:guid}")]
-    [Authorize(Policy = "StaffOrAdmin")]
+    [Authorize(Policy = "MunicipalStaffOnly")]
     public async Task<ActionResult<ApiResponse<MaintenanceTeamDto>>> RemoveMember(
         Guid id,
         Guid workerId,

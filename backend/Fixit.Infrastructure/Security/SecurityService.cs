@@ -68,6 +68,11 @@ public class SecurityService(JwtSettings jwtSettings) : IPasswordHasher, IJwtTok
             claims.Add(new Claim(ClaimTypes.Role, role));
         }
 
+        if (user.MunicipalityId.HasValue)
+        {
+            claims.Add(new Claim("municipality_id", user.MunicipalityId.Value.ToString()));
+        }
+
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key));
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
 

@@ -1,64 +1,42 @@
-# Fixit API, Authentication & Security Guide
+# API and Security
 
-> Back to [Main README](../README.md)
+Swagger UI is available at `http://localhost:5080/swagger` when `Fixit.API` is running.
 
-This guide explains how to explore the Fixit REST API, sign in with the default System Administrator account, provision Staff and Maintenance Worker accounts, self-register Resident accounts, and understand the platform's authentication and security controls.
+## Default System Administrator Account
 
----
-
-## Table of Contents
-
-1. [API Documentation](#1-api-documentation)
-2. [Authentication & Account Provisioning](#2-authentication--account-provisioning)
-3. [Security Information](#3-security-information)
-
----
-
-## 1. API Documentation
-
-Start `Fixit.API` and open these links in your browser:
-
-- **Swagger UI:** `http://localhost:5080/swagger`
-- **OpenAPI JSON:** `http://localhost:5080/openapi/v1.json`
-
----
-
-## 2. Authentication & Account Provisioning
-
-- **Passwords:** Hashed with PBKDF2-SHA512 and a unique cryptographic salt per user. Passwords must be at least 8 characters and contain uppercase, lowercase, and numeric characters.
-- **Tokens:** Uses 30-minute JWT access tokens and rotating refresh tokens stored in the database.
-
-### Default System Administrator Account
-
-On initial startup, the database seeder provisions the system roles, standard report categories, and only the default System Administrator account:
+On initial startup, the database seeder provisions the system roles, standard report categories, all 249 South African District and Local municipalities, and only the default System Administrator account:
 
 | Role | Email | Default Password |
 | :--- | :--- | :--- |
 | **Administrator** | `admin@fixit.gov.za` | `Admin@Fixit2026!` |
 
-> **Important:** Change the default Administrator password via **Profile & Settings** immediately when deploying to production.
+> **Important:** Change the default Administrator password via **Settings** immediately when deploying to production.
 
-### Account Types & Onboarding Workflows
+## Role Permissions
 
-1. **Municipal Staff & Maintenance Workers (`POST /api/users`):**
-   - Provisioned exclusively by an **Administrator** in the **Staff & Worker Accounts** section (`/users`) of the Web Portal.
-   - Administrators can create accounts with the `MunicipalStaff` or `MaintenanceWorker` role, assign departments, edit details, and activate or deactivate accounts at any time.
-2. **Residents (`POST /api/auth/register`):**
-   - Residents self-register directly via the **Resident Self-Registration** page (`/register`) on either the **Web Portal** or the **Mobile Application** without requiring Administrator intervention.
-   - Upon registration, a `Resident` role is assigned automatically and the resident is signed in to submit and track community reports.
+All permissions are enforced on the backend by `AccessControlService` and ASP.NET Core policies.
 
----
+- **Administrator:** Manages municipalities, wards, municipality suggestions, categories, and `MunicipalStaff` accounts. Views all reports, audit logs, workers, and teams (read-only for workers and teams — cannot create teams or workers).
+- **Municipal Staff:** Belongs to one municipality. Manages reports, Maintenance Workers, and Maintenance Teams in that municipality only. Cannot create or view other Municipal Staff accounts.
+- **Maintenance Worker:** Belongs to one Local Municipality and one active team. Sees only their team, teammates, and assigned tasks. Unassigned workers see no teams or reports.
+- **Resident:** Registers under a Local Municipality (Province → District → Local), submits reports, and sees only their own reports. Moving to another municipality preserves historical reports under the original municipality.
 
-## 3. Security Information
+## Main API Endpoints
 
-- **Server Checks:** The server verifies user roles, report ownership, and status transition rules on every request.
-- **Safe Photo Uploads & PostgreSQL Storage:** Only validated `JPEG`, `PNG`, and `WEBP` images up to 5 MB per original photograph (max 5 per upload, 10 per report) are accepted via bounded zero-disk streaming multipart uploads. Images are verified by binary magic bytes and decoded via `ImageProcessingService`, EXIF/IPTC/XMP metadata is stripped, images are resized/compressed and re-encoded with thumbnails, and binary bytes are stored directly in PostgreSQL `BYTEA` (`ReportPhotoContents`, separated from `ReportPhotos` metadata). Photographs are served only through the authenticated `GET /api/reports/{reportId}/photos/{photoId}/file` endpoint (with optional `?thumbnail=true`) enforcing report-level access permissions.
-- **API Protection:** Includes rate limiting, account lockouts after 5 failed logins, strict CORS rules, and security headers.
-- **Privacy-Preserving Audit Logs:** Administrative and operational actions are recorded in a simplified, read-only audit trail accessible strictly to Administrators, without logging personal IP addresses.
+- **Auth (`/api/auth`):** `POST register`, `POST login`, `POST refresh`, `POST logout`, `POST forgot-password`, `POST reset-password`, `POST change-password`.
+- **Municipalities (`/api/municipalities`):** `GET /` (filter by `province`, `type`, `districtMunicipalityId`, `search`), `GET /{id}`, `GET /{id}/summary` (Admin), `POST /` (Admin), `PUT /{id}` (Admin), `PATCH /{id}/deactivate` (Admin), `PATCH /{id}/activate` (Admin), `GET/POST/PUT /{id}/wards`, `GET/POST /suggestions`, `POST /suggestions/{id}/review` (Admin), `GET /seed-metadata` (Admin).
+- **Users (`/api/users`):** `GET/PUT /me`, `GET /` (role-scoped), `POST /` (Admin creates Staff; Staff creates Workers in own municipality), `PUT /{id}`, `PATCH /{id}/status`.
+- **Teams (`/api/teams`):** `GET /`, `GET /{id}`, `POST /` (Staff), `PUT /{id}` (Staff), `POST /{id}/members` (Staff), `DELETE /{id}/members/{workerId}` (Staff).
+- **Reports (`/api/reports`):** `GET /`, `GET /{id}`, `POST /`, `POST /multipart`, `PUT /{id}`, `POST /{id}/resident-info`, `POST /{id}/withdraw`, `POST /{id}/assign` (Staff), `PATCH /{id}/municipality` (Admin), `POST /{id}/acknowledge` (Worker), `PATCH /{id}/status` (Worker/Staff), `POST /{id}/comments`, `POST /{id}/photos`, `GET /{id}/photos/{photoId}/file`, `GET /map`, `GET /statistics`, `GET /export`.
+- **Official Documents (`/api/official-documents`):** `GET /categories` (Admin: 5/5 categories; Municipal Staff: 3/5 categories), `POST /generate` (generates downloadable QuestPDF document with unique sequential document number `FIXIT-ADM-YYYY-NNNNNN` or `FIXIT-MST-YYYY-NNNNNN`), `GET /history` (role- and municipality-scoped document generation audit history).
+- **Location (`/api/location`):** `GET /reverse-geocode` (authenticated reverse geocoding via OpenStreetMap Nominatim with Photon fallback).
+- **Categories, Notifications & Audit:** `/api/categories`, `/api/notifications`, `/api/audit-logs` (Admin), `/api/health`.
 
----
+## Security Summary
 
-## Related Policies
+- **Auth:** PBKDF2-SHA512 password hashing, 30-minute JWT tokens, rotating refresh tokens, and 15-minute lockout after 5 failed logins.
+- **Server-Side Isolation:** `AccessControlService` loads each user's role, `MunicipalityId`, and active team from PostgreSQL on every request. Client-supplied `MunicipalityId` is never trusted.
+- **Photos:** Stored in PostgreSQL `BYTEA` (`ReportPhotoContents`) and served only through authenticated endpoints after checking report access.
+- **Audit Logs:** Admin-only read-only audit trail without storing personal IP addresses.
 
-- **Data Protection Policy:** [policies/data_protection.md](../policies/data_protection.md)
-- **Access & Incident Policy:** [policies/access_incident.md](../policies/access_incident.md)
+See [Data Protection Policy](../policies/data_protection.md) and [Access and Incident Policy](../policies/access_incident.md).

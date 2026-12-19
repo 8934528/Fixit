@@ -10,10 +10,12 @@ import {
   PriorityBadge,
   StatusBadge,
 } from '../../components/common/CommonUi';
+import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import '../../styles/pages/dashboard.css';
 
 export const StaffOverviewPage: React.FC = () => {
+  const { user } = useAuth();
   const { showToast } = useToast();
   const [stats, setStats] = useState<DashboardStatistics | null>(null);
   const [highPriorityCount, setHighPriorityCount] = useState(0);
@@ -67,13 +69,6 @@ export const StaffOverviewPage: React.FC = () => {
       to: '/staff/queue?tab=review',
     },
     {
-      label: 'High Priority',
-      value: highPriorityCount,
-      icon: 'bi-exclamation-diamond',
-      accent: true,
-      to: '/staff/queue?tab=priority',
-    },
-    {
       label: 'Unassigned',
       value: stats.awaitingAssignmentReports,
       icon: 'bi-person-exclamation',
@@ -81,18 +76,53 @@ export const StaffOverviewPage: React.FC = () => {
       to: '/staff/queue?tab=unassigned',
     },
     {
-      label: 'Overdue',
-      value: stats.overdueReports,
-      icon: 'bi-clock-history',
-      accent: stats.overdueReports > 0,
-      to: '/staff/queue?tab=overdue',
+      label: 'In Progress',
+      value: stats.inProgressReports,
+      icon: 'bi-wrench-adjustable',
+      accent: true,
+      to: '/staff/queue',
+    },
+    {
+      label: 'Resolved',
+      value: stats.resolvedReports,
+      icon: 'bi-check2-circle',
+      accent: false,
+      to: '/staff/queue',
+    },
+    {
+      label: 'Active Teams',
+      value: stats.activeMaintenanceTeams,
+      icon: 'bi-people',
+      accent: false,
+      to: '/teams',
+    },
+    {
+      label: 'Workers',
+      value: stats.totalMaintenanceWorkers,
+      icon: 'bi-person-badge',
+      accent: false,
+      to: '/staff/workers',
+    },
+    {
+      label: 'High Priority',
+      value: highPriorityCount,
+      icon: 'bi-exclamation-diamond',
+      accent: highPriorityCount > 0,
+      to: '/staff/queue?tab=priority',
     },
   ];
 
   return (
     <div>
       <div className="fixit-page-header">
-        <h1 className="mb-0">Operations Overview</h1>
+        <div>
+          <h1 className="mb-0">Operations Overview</h1>
+          <div className="small text-muted mt-1">
+            <i className="bi bi-building me-1 fixit-accent-icon" />
+            <strong>{user?.municipalityName || 'Your Municipality'}</strong>
+            {user?.municipalityCode ? ` (${user.municipalityCode})` : ''}
+          </div>
+        </div>
         <div className="d-flex gap-2">
           <ActionButton variant="outline" size="sm" icon="bi-arrow-clockwise" onClick={loadData}>
             Refresh
@@ -103,8 +133,8 @@ export const StaffOverviewPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Priority Operational Counters */}
-      <div className="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
+      {/* Municipality Operational Counters */}
+      <div className="row row-cols-2 row-cols-md-4 g-3 mb-4">
         {queueCards.map((c) => (
           <div key={c.label} className="col">
             <Link to={c.to} className="text-decoration-none text-reset">

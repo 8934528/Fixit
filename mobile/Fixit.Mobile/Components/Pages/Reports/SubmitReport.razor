@@ -1,9 +1,11 @@
 @page "/submit-report"
+@implements IAsyncDisposable
 @inject MobileApiClient Api
 @inject DeviceCapabilitiesService DeviceService
 @inject OfflineDraftService DraftService
 @inject MobileToastService Toast
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 @if (_submittedReport is not null)
 {
@@ -46,7 +48,7 @@ else
                 <div class="d-flex align-items-center justify-content-between border-top pt-1 mt-1 small">
                     <span class="text-truncate">@d.Title</span>
                     <div class="d-flex gap-1">
-                        <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => LoadDraft(d)">Load</button>
+                        <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => LoadDraftAsync(d)">Load</button>
                         <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="() => RemoveDraft(d.DraftId)">
                             <i class="bi bi-trash"></i>
                         </button>
@@ -121,36 +123,68 @@ else
                 <span>Location</span>
             </div>
             <button type="button" class="btn btn-sm btn-outline-charcoal" @onclick="CaptureGpsAsync" disabled="@_capturingGps">
-                <i class="bi bi-crosshair me-1"></i>@(_capturingGps ? "Locating..." : "Use GPS")
+                @if (_capturingGps)
+                {
+                    <span class="spinner-border spinner-border-sm me-1"></span>
+                    <span>Detecting...</span>
+                }
+                else
+                {
+                    <i class="bi bi-crosshair me-1"></i>
+                    <span>Use My GPS</span>
+                }
             </button>
         </div>
         <div class="card-body">
-            <div class="small text-muted mb-2">
-                <i class="bi bi-geo-alt-fill me-1" style="color: #E88B32;"></i>
-                @(_gpsMessage ?? "Capturing GPS coordinates...")
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 small text-muted mb-2">
+                <span>
+                    <i class="bi bi-geo-alt-fill me-1" style="color: #E88B32;"></i>
+                    @(_latitude.HasValue && _longitude.HasValue
+                        ? "Pin placed — drag pin or tap map to adjust"
+                        : "Tap Use My GPS or tap the map to place a pin")
+                </span>
+                <span class="font-monospace">
+                    @(_latitude.HasValue && _longitude.HasValue
+                        ? $"{_latitude.Value:F6}, {_longitude.Value:F6}"
+                        : "No coordinates")
+                </span>
             </div>
 
-            <div class="row g-2 mb-3">
-                <div class="col-6">
-                    <label class="form-label small text-muted mb-0">Latitude</label>
-                    <input type="number" step="any" class="form-control form-control-sm" @bind="_latitude" />
+            @if (!string.IsNullOrWhiteSpace(_gpsErrorMessage))
+            {
+                <div class="alert alert-warning py-2 px-2 small d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <span>@_gpsErrorMessage</span>
+                    <button type="button" class="btn btn-sm btn-outline-charcoal py-0 px-2" @onclick="CaptureGpsAsync" disabled="@_capturingGps">
+                        Retry
+                    </button>
                 </div>
-                <div class="col-6">
-                    <label class="form-label small text-muted mb-0">Longitude</label>
-                    <input type="number" step="any" class="form-control form-control-sm" @bind="_longitude" />
-                </div>
-            </div>
+            }
+
+            <div id="@MapElementId" class="rounded border mb-3" style="height: 230px; width: 100%;"></div>
 
             <div class="mb-2">
-                <label class="form-label small fw-semibold">Street Address or Landmark *</label>
+                <div class="d-flex justify-content-between align-items-center">
+                    <label class="form-label small fw-semibold mb-1">Street Address or Landmark *</label>
+                    @if (_resolvingAddress)
+                    {
+                        <span class="small text-muted">
+                            <span class="spinner-border spinner-border-sm me-1" style="width: 0.7rem; height: 0.7rem;"></span>
+                            Detecting address...
+                        </span>
+                    }
+                </div>
                 <input type="text" class="form-control" @bind="_addressDescription"
-                       placeholder="e.g., 142 Oxford Road" />
+                       placeholder="Auto-filled from map pin, or type street address / landmark" />
+                @if (!string.IsNullOrWhiteSpace(_reverseGeocodeNote))
+                {
+                    <div class="form-text text-warning-emphasis">@_reverseGeocodeNote</div>
+                }
             </div>
 
             <div>
-                <label class="form-label small fw-semibold">Ward / Suburb</label>
+                <label class="form-label small fw-semibold mb-1">Ward / Suburb</label>
                 <input type="text" class="form-control" @bind="_areaOrWard"
-                       placeholder="e.g., Ward 12" />
+                       placeholder="e.g., Ward 12 or Suburb" />
             </div>
         </div>
     </div>
@@ -166,14 +200,20 @@ else
         </div>
         <div class="card-body">
             <div class="d-flex gap-2 mb-2">
-                <button type="button" class="btn btn-sm btn-outline-charcoal flex-grow-1" @onclick="HandleCameraCapture">
-                    <i class="bi bi-camera me-1"></i>Camera
+                <button type="button" class="btn btn-sm btn-outline-charcoal flex-grow-1"
+                        disabled="@(_photos.Count >= 5)"
+                        @onclick="HandleCameraCapture">
+                    <i class="bi bi-camera me-1"></i>Take a Photo
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-charcoal flex-grow-1" @onclick="HandleGalleryPick">
-                    <i class="bi bi-images me-1"></i>Gallery
+                <button type="button" class="btn btn-sm btn-outline-charcoal flex-grow-1"
+                        disabled="@(_photos.Count >= 5)"
+                        @onclick="HandleGalleryPick">
+                    <i class="bi bi-images me-1"></i>Choose from Gallery
                 </button>
             </div>
-            <InputFile OnChange="HandleBrowserFileSelect" multiple accept=".jpg,.jpeg,.png,.webp" class="form-control form-control-sm mb-2" />
+            <div class="small text-muted mb-2">
+                JPEG, PNG, or WEBP · max 5 MB each · up to 5 photographs.
+            </div>
 
             @if (_photos.Count > 0)
             {
@@ -212,6 +252,12 @@ else
 }
 
 @code {
+    private const string MapElementId = "fixit-mobile-report-map";
+
+    private DotNetObjectReference<SubmitReport>? _dotNetRef;
+    private CancellationTokenSource? _geocodeDebounceCts;
+    private bool _mapInitialized;
+
     private List<CategoryDto> _categories = [];
     private List<OfflineReportDraft> _savedDrafts = [];
     private List<SelectedPhotoFile> _photos = [];
@@ -223,13 +269,15 @@ else
     private bool _titleEdited;
     private Guid _categoryId;
     private string _description = string.Empty;
-    private decimal _latitude = -26.146710m;
-    private decimal _longitude = 28.043630m;
+    private decimal? _latitude;
+    private decimal? _longitude;
     private string _addressDescription = string.Empty;
     private string _areaOrWard = string.Empty;
     private string _clientSubmissionKey = Guid.NewGuid().ToString("N");
-    private string? _gpsMessage;
+    private string? _gpsErrorMessage;
+    private string? _reverseGeocodeNote;
     private bool _capturingGps;
+    private bool _resolvingAddress;
     private bool _submitting;
 
     private string SelectedCategoryName =>
@@ -262,8 +310,31 @@ else
             _categories = [new CategoryDto { Id = Guid.NewGuid(), Name = "Roads and potholes", Code = "ROADS" }];
             _categoryId = _categories[0].Id;
         }
+    }
 
-        await CaptureGpsAsync();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_submittedReport is null && !_mapInitialized)
+        {
+            _mapInitialized = true;
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync(
+                "fixitMobileMap.init",
+                MapElementId,
+                _dotNetRef,
+                _latitude.HasValue ? (double?)_latitude.Value : null,
+                _longitude.HasValue ? (double?)_longitude.Value : null);
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnMapPinMoved(double lat, double lng)
+    {
+        _latitude = Math.Round((decimal)lat, 6);
+        _longitude = Math.Round((decimal)lng, 6);
+        _gpsErrorMessage = null;
+        StateHasChanged();
+        await ReverseGeocodeDebouncedAsync(_latitude.Value, _longitude.Value, immediate: false);
     }
 
     private void SelectCategory(CategoryDto cat)
@@ -295,60 +366,123 @@ else
     private async Task CaptureGpsAsync()
     {
         _capturingGps = true;
-        var (success, lat, lng, msg) = await DeviceService.CaptureCurrentLocationAsync();
-        _latitude = lat;
-        _longitude = lng;
-        _gpsMessage = msg;
+        _gpsErrorMessage = null;
+        StateHasChanged();
+
+        var result = await DeviceService.CaptureCurrentLocationAsync();
         _capturingGps = false;
 
-        if (success)
+        if (result.Success && result.Latitude.HasValue && result.Longitude.HasValue)
         {
-            Toast.ShowSuccess("GPS Locked", $"{_latitude}, {_longitude}");
+            _latitude = result.Latitude.Value;
+            _longitude = result.Longitude.Value;
+            _gpsErrorMessage = null;
+
+            await JS.InvokeVoidAsync(
+                "fixitMobileMap.setPin",
+                MapElementId,
+                (double)_latitude.Value,
+                (double)_longitude.Value,
+                result.AccuracyMeters);
+
+            Toast.ShowSuccess("GPS Location Detected", "Map pin moved to your current location.");
+            await ReverseGeocodeDebouncedAsync(_latitude.Value, _longitude.Value, immediate: true);
+        }
+        else
+        {
+            _gpsErrorMessage = result.Message;
+            Toast.ShowError("GPS Location", result.Message);
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task ReverseGeocodeDebouncedAsync(decimal lat, decimal lng, bool immediate)
+    {
+        _geocodeDebounceCts?.Cancel();
+        _geocodeDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _geocodeDebounceCts = cts;
+
+        _resolvingAddress = true;
+        _reverseGeocodeNote = null;
+        StateHasChanged();
+
+        try
+        {
+            if (!immediate)
+            {
+                await Task.Delay(450, cts.Token);
+            }
+
+            var geo = await Api.ReverseGeocodeAsync(lat, lng);
+            if (cts.IsCancellationRequested) return;
+
+            if (geo is not null && geo.Resolved && !string.IsNullOrWhiteSpace(geo.FormattedAddress))
+            {
+                _addressDescription = geo.FormattedAddress;
+                if (string.IsNullOrWhiteSpace(_areaOrWard) && !string.IsNullOrWhiteSpace(geo.Suburb))
+                {
+                    _areaOrWard = geo.Suburb;
+                }
+            }
+            else
+            {
+                _reverseGeocodeNote = "No street address was found for this pin. You can enter a description manually.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch
+        {
+            if (!cts.IsCancellationRequested)
+            {
+                _reverseGeocodeNote = "Could not look up the street address right now. Coordinates are saved — enter an address manually.";
+            }
+        }
+        finally
+        {
+            if (!cts.IsCancellationRequested)
+            {
+                _resolvingAddress = false;
+                StateHasChanged();
+            }
         }
     }
 
     private async Task HandleCameraCapture()
     {
         if (_photos.Count >= 5) { Toast.ShowError("Limit", "Maximum 5 photos."); return; }
-        try
+
+        var result = await DeviceService.CaptureCameraPhotoAsync();
+        if (result.Success && result.Photo is not null)
         {
-            var captured = await DeviceService.CaptureCameraPhotoAsync();
-            if (captured is not null) _photos.Add(captured);
+            _photos.Add(result.Photo);
+            return;
         }
-        catch (Exception ex) { Toast.ShowError("Photo Error", ex.Message); }
+
+        if (result.Status != DevicePhotoStatus.Cancelled && !string.IsNullOrWhiteSpace(result.Message))
+        {
+            Toast.ShowError("Camera", result.Message);
+        }
     }
 
     private async Task HandleGalleryPick()
     {
         if (_photos.Count >= 5) { Toast.ShowError("Limit", "Maximum 5 photos."); return; }
-        try
+
+        var result = await DeviceService.PickGalleryPhotoAsync();
+        if (result.Success && result.Photo is not null)
         {
-            var picked = await DeviceService.PickGalleryPhotoAsync();
-            if (picked is not null) _photos.Add(picked);
+            _photos.Add(result.Photo);
+            return;
         }
-        catch (Exception ex) { Toast.ShowError("Photo Error", ex.Message); }
-    }
 
-    private async Task HandleBrowserFileSelect(InputFileChangeEventArgs e)
-    {
-        foreach (var file in e.GetMultipleFiles(5))
+        if (result.Status != DevicePhotoStatus.Cancelled && !string.IsNullOrWhiteSpace(result.Message))
         {
-            if (_photos.Count >= 5) break;
-            if (file.Size > 5 * 1024 * 1024)
-            {
-                Toast.ShowError("Too Large", $"{file.Name} exceeds 5 MB.");
-                continue;
-            }
-            await using var stream = file.OpenReadStream(5 * 1024 * 1024);
-            using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-
-            _photos.Add(new SelectedPhotoFile
-            {
-                FileName = file.Name,
-                ContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/jpeg" : file.ContentType,
-                Bytes = ms.ToArray()
-            });
+            Toast.ShowError("Gallery", result.Message);
         }
     }
 
@@ -373,7 +507,7 @@ else
         Toast.ShowSuccess("Saved", "Offline draft saved.");
     }
 
-    private void LoadDraft(OfflineReportDraft d)
+    private async Task LoadDraftAsync(OfflineReportDraft d)
     {
         _activeDraftId = d.DraftId;
         _customTitle = d.Title;
@@ -384,6 +518,16 @@ else
         _longitude = d.Longitude;
         _addressDescription = d.AddressDescription;
         _areaOrWard = d.AreaOrWard ?? string.Empty;
+
+        if (_mapInitialized)
+        {
+            await JS.InvokeVoidAsync(
+                "fixitMobileMap.setPin",
+                MapElementId,
+                _latitude.HasValue ? (double?)_latitude.Value : null,
+                _longitude.HasValue ? (double?)_longitude.Value : null,
+                null);
+        }
     }
 
     private void RemoveDraft(string id)
@@ -395,10 +539,15 @@ else
     private void ResetForm()
     {
         _submittedReport = null;
+        _mapInitialized = false;
         _customTitle = string.Empty;
         _titleEdited = false;
         _description = string.Empty;
+        _latitude = null;
+        _longitude = null;
         _addressDescription = string.Empty;
+        _gpsErrorMessage = null;
+        _reverseGeocodeNote = null;
         _photos.Clear();
         _clientSubmissionKey = Guid.NewGuid().ToString("N");
     }
@@ -418,7 +567,7 @@ else
         {
             var created = await Api.SubmitReportAsync(
                 finalTitle, _categoryId, _description.Trim(),
-                _latitude, _longitude, _addressDescription.Trim(),
+                _latitude!.Value, _longitude!.Value, _addressDescription.Trim(),
                 _areaOrWard.Trim(), _clientSubmissionKey, _photos);
 
             if (!string.IsNullOrWhiteSpace(_activeDraftId))
@@ -427,6 +576,7 @@ else
             }
 
             _submittedReport = created;
+            _mapInitialized = false;
             Toast.ShowSuccess("Submitted", $"Reference {created.ReferenceNumber} created.");
         }
         catch (Exception ex)
@@ -438,5 +588,23 @@ else
         {
             _submitting = false;
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _geocodeDebounceCts?.Cancel();
+        _geocodeDebounceCts?.Dispose();
+        if (_mapInitialized)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("fixitMobileMap.dispose", MapElementId);
+            }
+            catch
+            {
+                // Ignore JS disconnect on disposal
+            }
+        }
+        _dotNetRef?.Dispose();
     }
 }

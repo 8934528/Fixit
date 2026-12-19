@@ -1,82 +1,67 @@
-# Fixit Setup & Installation Guide
+# Setup Guide
 
-> Back to [Main README](../README.md)
+Follow these steps to run Fixit on your local machine.
 
-This guide covers all prerequisites, environment configuration, and step-by-step instructions to run the Fixit database, backend API, web portal, mobile app, and Docker containers.
+## 1. Required Software
 
----
+- **.NET 10 SDK** (with the `.NET MAUI` workload if you plan to run the mobile app)
+- **Node.js 20+** and `npm`
+- **PostgreSQL 16+**
+- **Docker Desktop** (optional, for running with Docker Compose)
 
-## Table of Contents
+## 2. Configure Environment Variables
 
-- [Fixit Setup \& Installation Guide](#fixit-setup--installation-guide)
-  - [Table of Contents](#table-of-contents)
-  - [1. Prerequisites](#1-prerequisites)
-  - [2. Environment Configuration](#2-environment-configuration)
-  - [3. Database Setup](#3-database-setup)
-  - [4. Backend Setup](#4-backend-setup)
-  - [5. Web Frontend Setup](#5-web-frontend-setup)
-  - [6. Mobile Application Setup](#6-mobile-application-setup)
-  - [7. Docker Setup](#7-docker-setup)
-  - [8. Getting Started Workflow](#8-getting-started-workflow)
-  - [Next Steps](#next-steps)
-
----
-
-## 1. Prerequisites
-
-- **.NET SDK:** .NET 10.0 SDK (with the `.NET MAUI` workload for the mobile app).
-- **Node.js:** Version 20 or newer with `npm`.
-- **Database:** PostgreSQL 16 or newer.
-- **Docker:** Docker Desktop (optional).
-
----
-
-## 2. Environment Configuration
-
-Copy `.env.example` to `.env` in the root folder and fill in your settings:
+1. Copy `.env.example` to `.env` in the repository root.
+2. Fill in your local database and JWT settings:
 
 ```env
-# Database Configuration
 DB_HOST=localhost
 DB_PORT=5432
 DB_DATABASE=fixit_db
 DB_USERNAME=postgres
-DB_PASSWORD=YOUR_STRONG_POSTGRES_PASSWORD
+DB_PASSWORD=CHANGE_ME_STRONG_PASSWORD
 
-# JWT Authentication
-JWT_KEY=32_BYTE_MINIMUM_CRYPTOGRAPHIC_SECRET_KEY
+JWT_KEY=CHANGE_ME_AT_LEAST_32_CHARACTERS_LONG_SECRET
 JWT_ISSUER=Fixit.API
 JWT_AUDIENCE=Fixit.Clients
 ```
 
-The API checks these values on startup. It stops with a clear message if any secret is missing.
+Never commit `.env` to Git. Never use placeholder or weak values in production. The API validates all required keys on startup and stops if any are missing.
 
----
+## 3. Configure PostgreSQL and Migrations
 
-## 3. Database Setup
-
-- Make sure PostgreSQL is running on the host and port in your `.env` file.
-- Start `Fixit.API`. It creates the database, runs migrations, and seeds the system roles, standard report categories, and the default System Administrator account (`admin@fixit.gov.za`) automatically.
-- You can also run migrations manually:
+1. Make sure your PostgreSQL server is running and accepts connections on the host and port in `.env`.
+2. When `Fixit.API` starts, it automatically runs pending EF Core migrations (`Database.MigrateAsync()`).
+3. To apply migrations manually from the repository root:
 
 ```powershell
 dotnet ef database update --project backend/Fixit.Infrastructure --startup-project backend/Fixit.API
 ```
 
----
+## 4. Seed Data and Initial Administrator
 
-## 4. Backend Setup
+On first startup, `DatabaseSeeder` and `MunicipalityDataSeeder` automatically create:
+
+- The 4 system roles (`Administrator`, `MunicipalStaff`, `MaintenanceWorker`, `Resident`).
+- The 10 default report categories.
+- All 249 official South African District and Local municipalities from `backend/Fixit.Infrastructure/Persistence/SeedData/sa_municipalities.json`.
+- A `ReferenceDataImports` record tracking the municipality dataset source and version.
+- The initial System Administrator account (`admin@fixit.gov.za`).
+
+Check `DatabaseSeeder.cs` for the local development bootstrap password, and change the Administrator password immediately via **Settings** after your first login.
+
+## 5. Start the Backend API
 
 ```powershell
 cd backend/Fixit.API
 dotnet run
 ```
 
-The API starts at `http://localhost:5080`.
+- API base URL: `http://localhost:5080/api`
+- Swagger UI: `http://localhost:5080/swagger`
+- Health check: `http://localhost:5080/api/health`
 
----
-
-## 5. Web Frontend Setup
+## 6. Start the Web Portal
 
 ```powershell
 cd frontend/fixit-web
@@ -84,46 +69,34 @@ npm install
 npm run dev
 ```
 
-The web app opens at `http://localhost:5173`. It connects to the API at `http://localhost:5080/api`.
+- Web portal URL: `http://localhost:5173`
+- To point to a different API URL, set `VITE_API_BASE_URL` before starting Vite.
 
----
+## 7. Run the Mobile App
 
-## 6. Mobile Application Setup
-
-1. Open `Fixit.slnx` in Visual Studio 2026.
+1. Open `Fixit.slnx` in Visual Studio.
 2. Set `Fixit.Mobile` as the startup project.
-3. Choose Windows or Android and run the app, or build from the terminal:
+3. Select Windows or Android and run the app, or build from the terminal:
 
 ```powershell
 dotnet build mobile/Fixit.Mobile/Fixit.Mobile.csproj -f net10.0-windows10.0.19041.0
 ```
 
----
+## 8. Run with Docker (Optional)
 
-## 7. Docker Setup
-
-You can run PostgreSQL, the API, and the web portal together using Docker:
+To start PostgreSQL, the Backend API, and the Web Portal together:
 
 ```powershell
 docker compose up --build -d
 ```
 
-- **PostgreSQL:** `localhost:5432`
-- **Backend API & Swagger:** `http://localhost:5080/swagger`
-- **Web App:** `http://localhost:5173`
+- PostgreSQL: `localhost:5432`
+- Backend API & Swagger: `http://localhost:5080/swagger`
+- Web Portal: `http://localhost:5173`
 
----
+## 9. First-Time Operational Flow
 
-## 8. Getting Started Workflow
-
-1. **Administrator Sign-In:** Sign in to the Web Portal (`http://localhost:5173/login`) using the default Administrator account (`admin@fixit.gov.za` / `Admin@Fixit2026!`).
-2. **Create Staff & Worker Accounts:** Navigate to **Staff & Worker Accounts** (`/users`) to create **Municipal Staff** and **Maintenance Worker** accounts.
-3. **Create Maintenance Teams:** Navigate to **Maintenance Teams** (`/teams`) to create operational squads and assign Maintenance Workers and Supervisors.
-4. **Resident Self-Registration & Reporting:** Residents can register their own accounts at `/register` on either the Web Portal or Mobile App, sign in, and submit geo-tagged community reports with photographs.
-
----
-
-## Next Steps
-
-- **API Endpoints, Account Provisioning & Security:** [docs/api_and_security.md](api_and_security.md)
-- **Project Architecture:** [docs/project_architecture.md](project_architecture.md)
+1. Sign in as the **Administrator** on the Web Portal.
+2. Review **Municipalities** and create **Municipal Staff** accounts assigned to their municipalities.
+3. Sign in as **Municipal Staff** to create **Maintenance Workers** and **Maintenance Teams** for that municipality.
+4. Residents register at `/register`, select their municipality, and submit reports.

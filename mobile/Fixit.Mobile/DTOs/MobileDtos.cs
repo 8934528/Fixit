@@ -21,6 +21,49 @@ public class PagedResult<T>
     public bool HasNextPage { get; set; }
 }
 
+public class MunicipalityDto
+{
+    public Guid Id { get; set; }
+    public string OfficialCode { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Province { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+    public Guid? DistrictMunicipalityId { get; set; }
+    public string? DistrictMunicipalityName { get; set; }
+    public bool IsActive { get; set; }
+}
+
+public class WardDto
+{
+    public Guid Id { get; set; }
+    public Guid MunicipalityId { get; set; }
+    public int WardNumber { get; set; }
+    public string Name { get; set; } = string.Empty;
+}
+
+public class TeamMemberDto
+{
+    public Guid Id { get; set; }
+    public Guid WorkerId { get; set; }
+    public string WorkerName { get; set; } = string.Empty;
+    public string WorkerEmail { get; set; } = string.Empty;
+    public string? WorkerPhone { get; set; }
+    public string RoleInTeam { get; set; } = string.Empty;
+}
+
+public class MaintenanceTeamDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Department { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string? CoverageArea { get; set; }
+    public string? MunicipalityName { get; set; }
+    public string? SupervisorName { get; set; }
+    public List<TeamMemberDto> Members { get; set; } = [];
+}
+
 public class UserProfileDto
 {
     public Guid Id { get; set; }
@@ -28,9 +71,18 @@ public class UserProfileDto
     public string Email { get; set; } = string.Empty;
     public string? PhoneNumber { get; set; }
     public string? ResidentialArea { get; set; }
+    public string? TownOrSuburb { get; set; }
     public string? Department { get; set; }
     public string Status { get; set; } = "Active";
     public List<string> Roles { get; set; } = [];
+    public Guid? MunicipalityId { get; set; }
+    public string? MunicipalityName { get; set; }
+    public string? MunicipalityCode { get; set; }
+    public string? Province { get; set; }
+    public Guid? WardId { get; set; }
+    public string? WardName { get; set; }
+    public string MunicipalityVerificationStatus { get; set; } = "Verified";
+    public bool RequiresMunicipalityReview { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }
 
@@ -67,6 +119,9 @@ public class ReportSummaryDto
     public decimal Longitude { get; set; }
     public string AddressDescription { get; set; } = string.Empty;
     public string? AreaOrWard { get; set; }
+    public Guid? MunicipalityId { get; set; }
+    public string? MunicipalityName { get; set; }
+    public bool RequiresCentralReview { get; set; }
     public string? AssignedTeamName { get; set; }
     public int PhotoCount { get; set; }
     public bool IsOverdue { get; set; }
@@ -125,6 +180,9 @@ public class ReportDetailDto
     public decimal Longitude { get; set; }
     public string AddressDescription { get; set; } = string.Empty;
     public string? AreaOrWard { get; set; }
+    public Guid? MunicipalityId { get; set; }
+    public string? MunicipalityName { get; set; }
+    public bool RequiresCentralReview { get; set; }
     public string? AssignedTeamName { get; set; }
     public string? AssignedWorkerName { get; set; }
     public Guid? DuplicateOfReportId { get; set; }
@@ -163,5 +221,21 @@ public class NotificationPreferenceDto
     public bool NotifyOnStatusChange { get; set; } = true;
     public bool NotifyOnComments { get; set; } = true;
     public bool NotifyOnResolution { get; set; } = true;
+}
+
+public class ReverseGeocodeResultDto
+{
+    public decimal Latitude { get; set; }
+    public decimal Longitude { get; set; }
+    public string? FormattedAddress { get; set; }
+    public string? StreetAddress { get; set; }
+    public string? Suburb { get; set; }
+    public string? CityOrTown { get; set; }
+    public string? Province { get; set; }
+    public string? PostalCode { get; set; }
+    public string? Country { get; set; }
+    public string? Landmark { get; set; }
+    public string Provider { get; set; } = string.Empty;
+    public bool Resolved { get; set; }
 }
 

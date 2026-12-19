@@ -41,7 +41,8 @@ export const StaffLayout: React.FC<RoleLayoutProps> = ({
             <span>FIXIT</span>
           </Link>
           <span className="fixit-badge fixit-badge-orange ms-2 d-none d-sm-inline-flex">
-            Operations
+            <i className="bi bi-building me-1" />
+            {user?.municipalityName || 'Municipal Operations'}
           </span>
         </div>
 
@@ -101,6 +102,9 @@ export const StaffLayout: React.FC<RoleLayoutProps> = ({
 
           <div className="pt-2 border-top small text-muted px-2">
             <div className="fw-semibold text-truncate text-dark">{user?.fullName}</div>
+            <div className="text-truncate fw-medium" style={{ color: '#E88B32' }}>
+              {user?.municipalityName || 'Unassigned Municipality'}
+            </div>
             <div className="text-truncate">{user?.department || 'Municipal Staff'}</div>
           </div>
         </aside>

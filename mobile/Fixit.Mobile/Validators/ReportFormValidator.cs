@@ -12,8 +12,8 @@ public static class ReportFormValidator
         string title,
         Guid categoryId,
         string description,
-        decimal latitude,
-        decimal longitude,
+        decimal? latitude,
+        decimal? longitude,
         string addressDescription,
         IReadOnlyList<SelectedPhotoFile> photos)
     {
@@ -34,7 +34,11 @@ public static class ReportFormValidator
             errors.Add("Problem description is required and must be at least 10 characters.");
         }
 
-        if (latitude is < -90m or > 90m || longitude is < -180m or > 180m)
+        if (!latitude.HasValue || !longitude.HasValue)
+        {
+            errors.Add("Please click Use My GPS or tap the map to select the issue location.");
+        }
+        else if (latitude.Value is < -90m or > 90m || longitude.Value is < -180m or > 180m)
         {
             errors.Add("GPS coordinates are out of valid geographical bounds.");
         }

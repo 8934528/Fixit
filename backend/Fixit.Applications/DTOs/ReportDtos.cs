@@ -10,9 +10,11 @@ public record CreateReportRequest(
     [Range(-90, 90)] decimal Latitude,
     [Range(-180, 180)] decimal Longitude,
     [Required, MaxLength(300)] string AddressDescription,
-    [MaxLength(120)] string? AreaOrWard,
-    ReportPriority? Priority,
-    [MaxLength(100)] string? ClientSubmissionKey
+    [MaxLength(120)] string? AreaOrWard = null,
+    ReportPriority? Priority = null,
+    [MaxLength(100)] string? ClientSubmissionKey = null,
+    Guid? WardId = null,
+    [MaxLength(120)] string? TownOrSuburb = null
 );
 
 public record UpdateReportRequest(
@@ -22,8 +24,10 @@ public record UpdateReportRequest(
     [Range(-90, 90)] decimal Latitude,
     [Range(-180, 180)] decimal Longitude,
     [Required, MaxLength(300)] string AddressDescription,
-    [MaxLength(120)] string? AreaOrWard,
-    ReportPriority? Priority
+    [MaxLength(120)] string? AreaOrWard = null,
+    ReportPriority? Priority = null,
+    Guid? WardId = null,
+    [MaxLength(120)] string? TownOrSuburb = null
 );
 
 public record AppendResidentInfoRequest(
@@ -71,7 +75,9 @@ public record ReportQueryFilter(
     string SortBy = "SubmittedAtUtc",
     bool SortDescending = true,
     int PageNumber = 1,
-    int PageSize = 12
+    int PageSize = 12,
+    Guid? MunicipalityId = null,
+    bool? RequiresCentralReview = null
 );
 
 public record ReportSummaryDto(
@@ -87,6 +93,12 @@ public record ReportSummaryDto(
     decimal Longitude,
     string AddressDescription,
     string? AreaOrWard,
+    Guid? MunicipalityId,
+    string? MunicipalityName,
+    Guid? WardId,
+    string? WardName,
+    string? TownOrSuburb,
+    bool RequiresCentralReview,
     Guid ResidentId,
     string? ResidentName,
     Guid? AssignedTeamId,
@@ -161,6 +173,12 @@ public record ReportDetailDto(
     decimal Longitude,
     string AddressDescription,
     string? AreaOrWard,
+    Guid? MunicipalityId,
+    string? MunicipalityName,
+    Guid? WardId,
+    string? WardName,
+    string? TownOrSuburb,
+    bool RequiresCentralReview,
     Guid ResidentId,
     string? ResidentName,
     string? ResidentEmail,
@@ -199,6 +217,9 @@ public record MapReportMarkerDto(
     decimal Longitude,
     string AddressDescription,
     string? AreaOrWard,
+    Guid? MunicipalityId,
+    string? MunicipalityName,
+    bool RequiresCentralReview,
     string? AssignedTeamName,
     DateTime SubmittedAtUtc
 );
@@ -231,4 +252,19 @@ public record TeamPerformanceDto(
     int ActiveAssigned,
     int CompletedCount,
     double AverageResolutionHours
+);
+
+public record ReverseGeocodeResultDto(
+    decimal Latitude,
+    decimal Longitude,
+    string? FormattedAddress,
+    string? StreetAddress,
+    string? Suburb,
+    string? CityOrTown,
+    string? Province,
+    string? PostalCode,
+    string? Country,
+    string? Landmark,
+    string Provider,
+    bool Resolved
 );

@@ -20,9 +20,49 @@
             <label class="form-label small fw-semibold mb-0">Phone Number</label>
             <input type="tel" class="form-control form-control-sm" @bind="_phone" />
         </div>
-        <div class="mb-3">
-            <label class="form-label small fw-semibold mb-0">Residential Ward / Suburb</label>
+        <div class="mb-2">
+            <label class="form-label small fw-semibold mb-0">Residential Area / Locality</label>
             <input type="text" class="form-control form-control-sm" @bind="_area" />
+        </div>
+        <div class="mb-2 p-2 rounded bg-light border small">
+            <div class="d-flex justify-content-between align-items-center">
+                <strong>Municipality</strong>
+                @if (!Api.IsMaintenanceWorker)
+                {
+                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" @onclick="() => _changingMunicipality = !_changingMunicipality">
+                        @(_changingMunicipality ? "Cancel" : "Change")
+                    </button>
+                }
+            </div>
+            <div>@(Api.CurrentUser?.MunicipalityName ?? "Pending verification")</div>
+            @if (_changingMunicipality && !Api.IsMaintenanceWorker)
+            {
+                <div class="mt-2">
+                    <select class="form-select form-select-sm mb-2" @bind="_province" @bind:after="LoadDistrictsAsync">
+                        <option value="">-- 1. Select Province --</option>
+                        @foreach (var p in Provinces)
+                        {
+                            <option value="@p.Key">@p.Value</option>
+                        }
+                    </select>
+                    <select class="form-select form-select-sm mb-2" disabled="@string.IsNullOrWhiteSpace(_province)" @bind="_selectedDistrictId" @bind:after="LoadLocalMunicipalitiesAsync">
+                        <option value="">-- 2. Select District Municipality --</option>
+                        @foreach (var d in _districts)
+                        {
+                            <option value="@d.Id">@d.Name (@d.OfficialCode)</option>
+                        }
+                    </select>
+                    <select class="form-select form-select-sm mb-2" disabled="@string.IsNullOrWhiteSpace(_selectedDistrictId)" @bind="_selectedMunicipalityId">
+                        <option value="">-- 3. Select Local Municipality --</option>
+                        @foreach (var m in _localMunicipalities)
+                        {
+                            <option value="@m.Id">@m.Name (@m.OfficialCode)</option>
+                        }
+                    </select>
+                    <input type="text" class="form-control form-control-sm" @bind="_townOrSuburb" placeholder="Town or suburb (optional)" />
+                    <div class="text-muted mt-1">Historical reports remain under their original municipality.</div>
+                </div>
+            }
         </div>
         <button type="button" class="btn btn-sm btn-orange w-100" @onclick="SaveProfileAsync">
             Save Profile
@@ -73,9 +113,29 @@
 </button>
 
 @code {
+    private static readonly Dictionary<string, string> Provinces = new()
+    {
+        ["EasternCape"] = "Eastern Cape",
+        ["FreeState"] = "Free State",
+        ["Gauteng"] = "Gauteng",
+        ["KwaZuluNatal"] = "KwaZulu-Natal",
+        ["Limpopo"] = "Limpopo",
+        ["Mpumalanga"] = "Mpumalanga",
+        ["NorthernCape"] = "Northern Cape",
+        ["NorthWest"] = "North West",
+        ["WesternCape"] = "Western Cape"
+    };
+
     private string _fullName = string.Empty;
     private string _phone = string.Empty;
     private string _area = string.Empty;
+    private string _townOrSuburb = string.Empty;
+    private bool _changingMunicipality;
+    private string _province = string.Empty;
+    private string _selectedDistrictId = string.Empty;
+    private string _selectedMunicipalityId = string.Empty;
+    private List<MunicipalityDto> _districts = [];
+    private List<MunicipalityDto> _localMunicipalities = [];
     private string _currentPassword = string.Empty;
     private string _newPassword = string.Empty;
     private NotificationPreferenceDto _prefs = new();
@@ -87,6 +147,8 @@
             _fullName = Api.CurrentUser.FullName;
             _phone = Api.CurrentUser.PhoneNumber ?? string.Empty;
             _area = Api.CurrentUser.ResidentialArea ?? string.Empty;
+            _townOrSuburb = Api.CurrentUser.TownOrSuburb ?? string.Empty;
+            _province = Api.CurrentUser.Province ?? string.Empty;
         }
 
         try
@@ -99,11 +161,58 @@
         }
     }
 
+    private async Task LoadDistrictsAsync()
+    {
+        _selectedDistrictId = string.Empty;
+        _selectedMunicipalityId = string.Empty;
+        _localMunicipalities = [];
+        if (string.IsNullOrWhiteSpace(_province))
+        {
+            _districts = [];
+            return;
+        }
+        try
+        {
+            _districts = await Api.GetMunicipalitiesAsync(_province, "District");
+        }
+        catch
+        {
+            _districts = [];
+        }
+    }
+
+    private async Task LoadLocalMunicipalitiesAsync()
+    {
+        _selectedMunicipalityId = string.Empty;
+        if (string.IsNullOrWhiteSpace(_province) || !Guid.TryParse(_selectedDistrictId, out var districtId))
+        {
+            _localMunicipalities = [];
+            return;
+        }
+        try
+        {
+            _localMunicipalities = await Api.GetMunicipalitiesAsync(_province, "Local", districtId);
+        }
+        catch
+        {
+            _localMunicipalities = [];
+        }
+    }
+
     private async Task SaveProfileAsync()
     {
         try
         {
-            await Api.UpdateProfileAsync(_fullName, _phone, _area);
+            Guid? newMunId = _changingMunicipality && Guid.TryParse(_selectedMunicipalityId, out var parsed)
+                ? parsed
+                : null;
+            await Api.UpdateProfileAsync(
+                _fullName,
+                _phone,
+                _area,
+                string.IsNullOrWhiteSpace(_townOrSuburb) ? null : _townOrSuburb.Trim(),
+                newMunId);
+            _changingMunicipality = false;
             Toast.ShowSuccess("Profile Updated", "Your personal information was saved.");
         }
         catch (Exception ex)

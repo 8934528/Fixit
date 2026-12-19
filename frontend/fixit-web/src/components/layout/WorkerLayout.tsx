@@ -32,7 +32,9 @@ export const WorkerLayout: React.FC<RoleLayoutProps> = ({
               />
               <span>FIXIT</span>
             </Link>
-            <span className="fixit-badge fixit-badge-orange">Field Ops</span>
+            <span className="fixit-badge fixit-badge-orange">
+              {user?.municipalityName || 'Field Ops'}
+            </span>
           </div>
 
           <div className="d-flex align-items-center gap-2">

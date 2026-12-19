@@ -5,6 +5,54 @@ using Fixit.Shared.Common;
 
 namespace Fixit.Applications.Interfaces;
 
+public sealed record UserAccessContext(
+    Guid UserId,
+    string Email,
+    IReadOnlyList<string> Roles,
+    Guid? MunicipalityId,
+    MunicipalityVerificationStatus MunicipalityVerificationStatus,
+    AccountStatus AccountStatus,
+    Guid? ActiveTeamId)
+{
+    public bool IsAdministrator => Roles.Contains(RoleNames.Administrator);
+    public bool IsMunicipalStaff => !IsAdministrator && Roles.Contains(RoleNames.MunicipalStaff);
+    public bool IsMaintenanceWorker => !IsAdministrator && !IsMunicipalStaff && Roles.Contains(RoleNames.MaintenanceWorker);
+    public bool IsResident => !IsAdministrator && !IsMunicipalStaff && !IsMaintenanceWorker;
+    public string PrimaryRole => Roles.FirstOrDefault() ?? RoleNames.Resident;
+}
+
+public interface IAccessControlService
+{
+    Task<UserAccessContext> GetUserContextAsync(Guid userId, CancellationToken ct = default);
+    Guid RequireMunicipalStaffMunicipality(UserAccessContext context);
+    void EnsureCanViewTeam(UserAccessContext context, MaintenanceTeam team);
+    void EnsureCanManageTeam(UserAccessContext context, MaintenanceTeam team);
+    void EnsureCanAccessReport(UserAccessContext context, CommunityReport report);
+    void EnsureCanManageReport(UserAccessContext context, CommunityReport report);
+    void EnsureWorkerCanActOnReport(UserAccessContext context, CommunityReport report);
+}
+
+public interface IMunicipalityService
+{
+    Task<IReadOnlyList<MunicipalityDto>> GetMunicipalitiesAsync(MunicipalityQueryFilter filter, bool isAdmin, CancellationToken ct = default);
+    Task<MunicipalityDto> GetMunicipalityByIdAsync(Guid id, CancellationToken ct = default);
+    Task<MunicipalitySummaryDto> GetMunicipalitySummaryAsync(Guid id, CancellationToken ct = default);
+    Task<MunicipalityDto> CreateMunicipalityAsync(UpsertMunicipalityRequest request, Guid adminId, string adminEmail, CancellationToken ct = default);
+    Task<MunicipalityDto> UpdateMunicipalityAsync(Guid id, UpsertMunicipalityRequest request, Guid adminId, string adminEmail, CancellationToken ct = default);
+    Task<MunicipalityDto> DeactivateMunicipalityAsync(Guid id, bool archive, Guid adminId, string adminEmail, CancellationToken ct = default);
+    Task<MunicipalityDto> ActivateMunicipalityAsync(Guid id, Guid adminId, string adminEmail, CancellationToken ct = default);
+
+    Task<IReadOnlyList<WardDto>> GetWardsAsync(Guid municipalityId, bool includeInactive = false, CancellationToken ct = default);
+    Task<WardDto> CreateWardAsync(Guid municipalityId, UpsertWardRequest request, Guid adminId, string adminEmail, CancellationToken ct = default);
+    Task<WardDto> UpdateWardAsync(Guid municipalityId, Guid wardId, UpsertWardRequest request, Guid adminId, string adminEmail, CancellationToken ct = default);
+
+    Task<MunicipalitySuggestionDto> CreateSuggestionAsync(CreateMunicipalitySuggestionRequest request, Guid userId, string userEmail, CancellationToken ct = default);
+    Task<IReadOnlyList<MunicipalitySuggestionDto>> GetSuggestionsAsync(MunicipalitySuggestionStatus? status = null, SouthAfricanProvince? province = null, CancellationToken ct = default);
+    Task<MunicipalitySuggestionDto> ReviewSuggestionAsync(Guid suggestionId, ReviewMunicipalitySuggestionRequest request, Guid adminId, string adminEmail, CancellationToken ct = default);
+
+    Task<IReadOnlyList<ReferenceDataImportDto>> GetSeedMetadataAsync(CancellationToken ct = default);
+}
+
 public interface IPasswordHasher
 {
     string HashPassword(string password);
@@ -56,10 +104,10 @@ public interface IUserService
 {
     Task<UserProfileDto> GetProfileAsync(Guid userId, CancellationToken ct = default);
     Task<UserProfileDto> UpdateProfileAsync(Guid userId, UpdateProfileRequest request, string? ipAddress, CancellationToken ct = default);
-    Task<PagedResult<UserProfileDto>> GetUsersAsync(UserQueryFilter filter, CancellationToken ct = default);
-    Task<UserProfileDto> CreateStaffUserAsync(CreateStaffUserRequest request, Guid adminId, string adminEmail, string? ipAddress, CancellationToken ct = default);
-    Task<UserProfileDto> AdminUpdateUserAsync(Guid targetUserId, AdminUpdateUserRequest request, Guid adminId, string adminEmail, string? ipAddress, CancellationToken ct = default);
-    Task<UserProfileDto> SetAccountStatusAsync(Guid targetUserId, AccountStatus status, Guid adminId, string adminEmail, string? ipAddress, CancellationToken ct = default);
+    Task<PagedResult<UserProfileDto>> GetUsersAsync(UserQueryFilter filter, Guid actorId, CancellationToken ct = default);
+    Task<UserProfileDto> CreateStaffUserAsync(CreateStaffUserRequest request, Guid actorId, string actorEmail, string? ipAddress, CancellationToken ct = default);
+    Task<UserProfileDto> AdminUpdateUserAsync(Guid targetUserId, AdminUpdateUserRequest request, Guid actorId, string actorEmail, string? ipAddress, CancellationToken ct = default);
+    Task<UserProfileDto> SetAccountStatusAsync(Guid targetUserId, AccountStatus status, Guid actorId, string actorEmail, string? ipAddress, CancellationToken ct = default);
 }
 
 public interface ICategoryService
@@ -71,8 +119,8 @@ public interface ICategoryService
 
 public interface ITeamService
 {
-    Task<IReadOnlyList<MaintenanceTeamDto>> GetTeamsAsync(bool includeInactive = false, CancellationToken ct = default);
-    Task<MaintenanceTeamDto> GetTeamByIdAsync(Guid teamId, CancellationToken ct = default);
+    Task<IReadOnlyList<MaintenanceTeamDto>> GetTeamsAsync(Guid actorId, bool includeInactive = false, Guid? municipalityIdFilter = null, CancellationToken ct = default);
+    Task<MaintenanceTeamDto> GetTeamByIdAsync(Guid teamId, Guid actorId, CancellationToken ct = default);
     Task<MaintenanceTeamDto> CreateTeamAsync(UpsertMaintenanceTeamRequest request, Guid actorId, string actorEmail, CancellationToken ct = default);
     Task<MaintenanceTeamDto> UpdateTeamAsync(Guid teamId, UpsertMaintenanceTeamRequest request, Guid actorId, string actorEmail, CancellationToken ct = default);
     Task<MaintenanceTeamDto> AddMemberAsync(Guid teamId, AddTeamMemberRequest request, Guid actorId, string actorEmail, CancellationToken ct = default);
@@ -150,6 +198,13 @@ public interface IReportService
         IReadOnlyList<string> roles,
         CancellationToken ct = default);
 
+    Task<ReportDetailDto> AssignReportMunicipalityAsync(
+        Guid reportId,
+        AssignReportMunicipalityRequest request,
+        Guid adminId,
+        string adminEmail,
+        CancellationToken ct = default);
+
     Task<ReportDetailDto> AcknowledgeAssignmentAsync(
         Guid reportId,
         Guid workerId,
@@ -209,3 +264,36 @@ public interface IReportService
         CancellationToken ct = default);
 }
 
+public interface IGeocodingService
+{
+    Task<ReverseGeocodeResultDto> ReverseGeocodeAsync(
+        decimal latitude,
+        decimal longitude,
+        CancellationToken ct = default);
+}
+
+public interface IOfficialPdfGenerator
+{
+    byte[] GeneratePdf(OfficialPdfPayload payload);
+}
+
+public interface IOfficialDocumentService
+{
+    Task<IReadOnlyList<OfficialDocumentCategoryInfoDto>> GetAvailableCategoriesAsync(
+        Guid currentUserId,
+        CancellationToken ct = default);
+
+    Task<GeneratedPdfDocumentResult> GenerateDocumentAsync(
+        GenerateOfficialDocumentRequest request,
+        Guid currentUserId,
+        string? ipAddress,
+        CancellationToken ct = default);
+
+    Task<PagedResult<OfficialDocumentRecordDto>> GetHistoryAsync(
+        Guid currentUserId,
+        OfficialDocumentCategory? category = null,
+        Guid? municipalityId = null,
+        int pageNumber = 1,
+        int pageSize = 10,
+        CancellationToken ct = default);
+}

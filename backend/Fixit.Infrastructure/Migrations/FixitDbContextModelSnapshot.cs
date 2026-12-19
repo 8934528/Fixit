@@ -127,6 +127,9 @@ namespace Fixit.Infrastructure.Migrations
                         .HasPrecision(10, 7)
                         .HasColumnType("numeric(10,7)");
 
+                    b.Property<Guid?>("MunicipalityId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ObstacleNotes")
                         .HasMaxLength(1500)
                         .HasColumnType("character varying(1500)");
@@ -142,6 +145,9 @@ namespace Fixit.Infrastructure.Migrations
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("RequiresCentralReview")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid>("ResidentId")
                         .HasColumnType("uuid");
@@ -170,11 +176,18 @@ namespace Fixit.Infrastructure.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<string>("TownOrSuburb")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("VerifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WardId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -191,11 +204,17 @@ namespace Fixit.Infrastructure.Migrations
                     b.HasIndex("ReferenceNumber")
                         .IsUnique();
 
+                    b.HasIndex("RequiresCentralReview");
+
                     b.HasIndex("Status");
 
                     b.HasIndex("SubmittedAtUtc");
 
+                    b.HasIndex("WardId");
+
                     b.HasIndex("Latitude", "Longitude");
+
+                    b.HasIndex("MunicipalityId", "Status");
 
                     b.HasIndex("ResidentId", "ClientSubmissionKey");
 
@@ -220,6 +239,9 @@ namespace Fixit.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Department")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -233,10 +255,16 @@ namespace Fixit.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("MunicipalityId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
+
+                    b.Property<bool>("RequiresMunicipalityReview")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid?>("SupervisorId")
                         .HasColumnType("uuid");
@@ -246,10 +274,14 @@ namespace Fixit.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
-                        .IsUnique();
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("MunicipalityId");
 
                     b.HasIndex("SupervisorId");
+
+                    b.HasIndex("MunicipalityId", "Code")
+                        .IsUnique();
 
                     b.ToTable("MaintenanceTeams");
                 });
@@ -285,6 +317,131 @@ namespace Fixit.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("MaintenanceTeamMembers");
+                });
+
+            modelBuilder.Entity("Fixit.Domain.Entities.Municipality", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DataSource")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("DataVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("DistrictMunicipalityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("OfficialCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Province")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DistrictMunicipalityId");
+
+                    b.HasIndex("OfficialCode")
+                        .IsUnique();
+
+                    b.HasIndex("Province", "Type", "IsActive");
+
+                    b.ToTable("Municipalities", t =>
+                        {
+                            t.HasCheckConstraint("CK_Municipalities_Type_DistrictOrLocal", "\"Type\" IN (2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("Fixit.Domain.Entities.MunicipalitySuggestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ApprovedMunicipalityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("MunicipalityType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("Province")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReviewNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SubmittedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SuggestedName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedMunicipalityId");
+
+                    b.HasIndex("ReviewedByAdminId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("SubmittedByUserId");
+
+                    b.HasIndex("Province", "NormalizedName", "Status");
+
+                    b.ToTable("MunicipalitySuggestions", t =>
+                        {
+                            t.HasCheckConstraint("CK_MunicipalitySuggestions_Type_DistrictOrLocal", "\"MunicipalityType\" IS NULL OR \"MunicipalityType\" IN (2, 3)");
+                        });
                 });
 
             modelBuilder.Entity("Fixit.Domain.Entities.Notification", b =>
@@ -379,6 +536,41 @@ namespace Fixit.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("NotificationPreferences");
+                });
+
+            modelBuilder.Entity("Fixit.Domain.Entities.ReferenceDataImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DatasetName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("ImportedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RecordCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DatasetName", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ReferenceDataImports");
                 });
 
             modelBuilder.Entity("Fixit.Domain.Entities.RefreshToken", b =>
@@ -684,6 +876,9 @@ namespace Fixit.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Department")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
@@ -707,6 +902,12 @@ namespace Fixit.Infrastructure.Migrations
                     b.Property<DateTime?>("LockoutEndUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("MunicipalityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MunicipalityVerificationStatus")
+                        .HasColumnType("integer");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("text");
@@ -721,6 +922,9 @@ namespace Fixit.Infrastructure.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<bool>("RequiresMunicipalityReview")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ResidentialArea")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
@@ -728,13 +932,30 @@ namespace Fixit.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<string>("TownOrSuburb")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("WardId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("MunicipalityId");
+
+                    b.HasIndex("MunicipalityVerificationStatus");
+
+                    b.HasIndex("RequiresMunicipalityReview");
+
+                    b.HasIndex("WardId");
 
                     b.ToTable("Users");
                 });
@@ -755,6 +976,44 @@ namespace Fixit.Infrastructure.Migrations
                     b.HasIndex("RoleId");
 
                     b.ToTable("UserRoles");
+                });
+
+            modelBuilder.Entity("Fixit.Domain.Entities.Ward", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("MunicipalityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("OfficialCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("WardNumber")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MunicipalityId", "WardNumber")
+                        .IsUnique();
+
+                    b.ToTable("Wards");
                 });
 
             modelBuilder.Entity("Fixit.Domain.Entities.CommunityReport", b =>
@@ -780,11 +1039,21 @@ namespace Fixit.Infrastructure.Migrations
                         .HasForeignKey("DuplicateOfReportId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Fixit.Domain.Entities.Municipality", "Municipality")
+                        .WithMany("Reports")
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Fixit.Domain.Entities.User", "Resident")
                         .WithMany("SubmittedReports")
                         .HasForeignKey("ResidentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Fixit.Domain.Entities.Ward", "Ward")
+                        .WithMany("Reports")
+                        .HasForeignKey("WardId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("AssignedTeam");
 
@@ -794,15 +1063,33 @@ namespace Fixit.Infrastructure.Migrations
 
                     b.Navigation("DuplicateOfReport");
 
+                    b.Navigation("Municipality");
+
                     b.Navigation("Resident");
+
+                    b.Navigation("Ward");
                 });
 
             modelBuilder.Entity("Fixit.Domain.Entities.MaintenanceTeam", b =>
                 {
+                    b.HasOne("Fixit.Domain.Entities.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Fixit.Domain.Entities.Municipality", "Municipality")
+                        .WithMany("MaintenanceTeams")
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Fixit.Domain.Entities.User", "Supervisor")
                         .WithMany()
                         .HasForeignKey("SupervisorId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Municipality");
 
                     b.Navigation("Supervisor");
                 });
@@ -824,6 +1111,41 @@ namespace Fixit.Infrastructure.Migrations
                     b.Navigation("Team");
 
                     b.Navigation("Worker");
+                });
+
+            modelBuilder.Entity("Fixit.Domain.Entities.Municipality", b =>
+                {
+                    b.HasOne("Fixit.Domain.Entities.Municipality", "DistrictMunicipality")
+                        .WithMany("LocalMunicipalities")
+                        .HasForeignKey("DistrictMunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DistrictMunicipality");
+                });
+
+            modelBuilder.Entity("Fixit.Domain.Entities.MunicipalitySuggestion", b =>
+                {
+                    b.HasOne("Fixit.Domain.Entities.Municipality", "ApprovedMunicipality")
+                        .WithMany()
+                        .HasForeignKey("ApprovedMunicipalityId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Fixit.Domain.Entities.User", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Fixit.Domain.Entities.User", "SubmittedByUser")
+                        .WithMany("MunicipalitySuggestions")
+                        .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApprovedMunicipality");
+
+                    b.Navigation("ReviewedByAdmin");
+
+                    b.Navigation("SubmittedByUser");
                 });
 
             modelBuilder.Entity("Fixit.Domain.Entities.Notification", b =>
@@ -968,6 +1290,30 @@ namespace Fixit.Infrastructure.Migrations
                     b.Navigation("Report");
                 });
 
+            modelBuilder.Entity("Fixit.Domain.Entities.User", b =>
+                {
+                    b.HasOne("Fixit.Domain.Entities.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Fixit.Domain.Entities.Municipality", "Municipality")
+                        .WithMany("Users")
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Fixit.Domain.Entities.Ward", "Ward")
+                        .WithMany("Residents")
+                        .HasForeignKey("WardId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Municipality");
+
+                    b.Navigation("Ward");
+                });
+
             modelBuilder.Entity("Fixit.Domain.Entities.UserRole", b =>
                 {
                     b.HasOne("Fixit.Domain.Entities.Role", "Role")
@@ -985,6 +1331,17 @@ namespace Fixit.Infrastructure.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Fixit.Domain.Entities.Ward", b =>
+                {
+                    b.HasOne("Fixit.Domain.Entities.Municipality", "Municipality")
+                        .WithMany("Wards")
+                        .HasForeignKey("MunicipalityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Municipality");
                 });
 
             modelBuilder.Entity("Fixit.Domain.Entities.CommunityReport", b =>
@@ -1007,6 +1364,19 @@ namespace Fixit.Infrastructure.Migrations
                     b.Navigation("ReportAssignments");
                 });
 
+            modelBuilder.Entity("Fixit.Domain.Entities.Municipality", b =>
+                {
+                    b.Navigation("LocalMunicipalities");
+
+                    b.Navigation("MaintenanceTeams");
+
+                    b.Navigation("Reports");
+
+                    b.Navigation("Users");
+
+                    b.Navigation("Wards");
+                });
+
             modelBuilder.Entity("Fixit.Domain.Entities.ReportCategory", b =>
                 {
                     b.Navigation("Reports");
@@ -1024,6 +1394,8 @@ namespace Fixit.Infrastructure.Migrations
 
             modelBuilder.Entity("Fixit.Domain.Entities.User", b =>
                 {
+                    b.Navigation("MunicipalitySuggestions");
+
                     b.Navigation("NotificationPreference");
 
                     b.Navigation("Notifications");
@@ -1035,6 +1407,13 @@ namespace Fixit.Infrastructure.Migrations
                     b.Navigation("TeamMemberships");
 
                     b.Navigation("UserRoles");
+                });
+
+            modelBuilder.Entity("Fixit.Domain.Entities.Ward", b =>
+                {
+                    b.Navigation("Reports");
+
+                    b.Navigation("Residents");
                 });
 #pragma warning restore 612, 618
         }

@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { categoriesApi, reportsApi } from '../../services/api';
+import { requestDeviceGpsLocation } from '../../services/locationService';
+import { useReverseGeocode } from '../../hooks/useReverseGeocode';
 import type { Category, ReportDetail } from '../../types/models';
 import { getCategoryIcon } from '../../config/navigation';
 import { useAuth } from '../../contexts/AuthContext';
@@ -9,9 +11,16 @@ import {
   ActionButton,
   LoadingState,
   LocationMapPicker,
-  PhotoPreviewGrid,
+  PhotoCaptureSection,
 } from '../../components/common/CommonUi';
 import '../../styles/pages/resident-report.css';
+
+interface MapHandoffState {
+  latitude?: number;
+  longitude?: number;
+  addressDescription?: string;
+  areaOrWard?: string;
+}
 
 function buildSuggestedTitle(categoryName: string, address: string, description: string): string {
   const cleanAddr = address.trim().split(',')[0];
@@ -28,9 +37,14 @@ function buildSuggestedTitle(categoryName: string, address: string, description:
 export const ResidentReportIssuePage: React.FC = () => {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const routerLocation = useLocation();
+  const handoff = (routerLocation.state as MapHandoffState | null) ?? null;
 
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const hasHandoffCoords =
+    typeof handoff?.latitude === 'number' &&
+    typeof handoff?.longitude === 'number' &&
+    Number.isFinite(handoff.latitude) &&
+    Number.isFinite(handoff.longitude);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
@@ -41,12 +55,20 @@ export const ResidentReportIssuePage: React.FC = () => {
   const [customTitle, setCustomTitle] = useState('');
   const [titleManuallyEdited, setTitleManuallyEdited] = useState(false);
 
-  // Section B: Location
-  const [latitude, setLatitude] = useState(-26.195246);
-  const [longitude, setLongitude] = useState(28.034088);
-  const [gpsStatus, setGpsStatus] = useState<'detecting' | 'detected' | 'manual'>('detecting');
-  const [addressDescription, setAddressDescription] = useState('');
-  const [areaOrWard, setAreaOrWard] = useState(user?.residentialArea || '');
+  // Section B: Location (never initialized with hardcoded/fake coordinates)
+  const [latitude, setLatitude] = useState<number | null>(
+    hasHandoffCoords ? Number((handoff!.latitude as number).toFixed(6)) : null
+  );
+  const [longitude, setLongitude] = useState<number | null>(
+    hasHandoffCoords ? Number((handoff!.longitude as number).toFixed(6)) : null
+  );
+  const [accuracyMeters, setAccuracyMeters] = useState<number | undefined>(undefined);
+  const [gpsStatus, setGpsStatus] = useState<'idle' | 'detecting' | 'detected' | 'manual' | 'error'>(
+    hasHandoffCoords ? 'manual' : 'idle'
+  );
+  const [gpsFeedback, setGpsFeedback] = useState<{ title: string; message: string; canRetry: boolean } | null>(null);
+  const [addressDescription, setAddressDescription] = useState(handoff?.addressDescription ?? '');
+  const [areaOrWard, setAreaOrWard] = useState(handoff?.areaOrWard ?? user?.residentialArea ?? '');
 
   // Section C: Photographs
   const [photos, setPhotos] = useState<File[]>([]);
@@ -55,54 +77,68 @@ export const ResidentReportIssuePage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submittedReport, setSubmittedReport] = useState<ReportDetail | null>(null);
 
+  const reverseGeocode = useReverseGeocode((result) => {
+    if (result.formattedAddress) {
+      setAddressDescription(result.formattedAddress);
+    }
+    if (!areaOrWard.trim() && result.suburb) {
+      setAreaOrWard(result.suburb);
+    }
+  });
+
   useEffect(() => {
     categoriesApi
       .getAll(false)
       .then((list) => {
-        setCategories(list);
-        if (list.length > 0) setCategoryId(list[0].id);
+        const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name));
+        setCategories(sorted);
+        if (sorted.length > 0) setCategoryId(sorted[0].id);
       })
       .catch(() => {})
       .finally(() => setLoadingCategories(false));
   }, []);
 
-  const captureGps = (silent = false) => {
-    if (!navigator.geolocation) {
-      setGpsStatus('manual');
-      if (!silent) showToast('GPS Unavailable', 'Enter your location manually or adjust the map.', 'info');
+  // If navigated from Report Map with coordinates but no address yet, resolve address once
+  useEffect(() => {
+    if (hasHandoffCoords && !handoff?.addressDescription && latitude !== null && longitude !== null) {
+      reverseGeocode.trigger(latitude, longitude, { immediate: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleUseMyGps = async () => {
+    setGpsStatus('detecting');
+    setGpsFeedback(null);
+
+    const result = await requestDeviceGpsLocation();
+    if (result.ok) {
+      setLatitude(result.latitude);
+      setLongitude(result.longitude);
+      setAccuracyMeters(result.accuracyMeters);
+      setGpsStatus('detected');
+      setGpsFeedback(null);
+      showToast('GPS Location Detected', 'Map pin moved to your current location.', 'success');
+      reverseGeocode.trigger(result.latitude, result.longitude, { immediate: true });
       return;
     }
 
-    setGpsStatus('detecting');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(Number(pos.coords.latitude.toFixed(6)));
-        setLongitude(Number(pos.coords.longitude.toFixed(6)));
-        setGpsStatus('detected');
-        if (!silent) showToast('Location Updated', 'GPS coordinates captured.', 'success');
-      },
-      () => {
-        setGpsStatus('manual');
-        if (!silent) showToast('GPS Unavailable', 'Adjust the pin on the map or enter the address.', 'info');
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
+    setGpsStatus(latitude !== null && longitude !== null ? 'manual' : 'error');
+    setGpsFeedback({
+      title: result.title,
+      message: result.message,
+      canRetry: result.status === 'timeout' || result.status === 'unavailable' || result.status === 'permission_denied',
+    });
+    showToast(result.title, result.message, result.status === 'permission_denied' ? 'error' : 'info');
   };
 
-  useEffect(() => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(Number(pos.coords.latitude.toFixed(6)));
-        setLongitude(Number(pos.coords.longitude.toFixed(6)));
-        setGpsStatus('detected');
-      },
-      () => {
-        setGpsStatus('manual');
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
-  }, []);
+  const handleMapPinChange = (lat: number, lng: number) => {
+    setLatitude(lat);
+    setLongitude(lng);
+    setAccuracyMeters(undefined);
+    setGpsStatus('manual');
+    setGpsFeedback(null);
+    reverseGeocode.trigger(lat, lng);
+  };
 
   const selectedCategory = categories.find((c) => c.id === categoryId);
   const generatedTitle = buildSuggestedTitle(
@@ -112,22 +148,6 @@ export const ResidentReportIssuePage: React.FC = () => {
   );
   const effectiveTitle = titleManuallyEdited ? customTitle : generatedTitle;
 
-  const handleAddFiles = (fileList: FileList | null) => {
-    if (!fileList) return;
-    const incoming = Array.from(fileList).filter((f) => {
-      if (f.size > 5 * 1024 * 1024) {
-        showToast('File Too Large', `${f.name} exceeds 5 MB.`, 'error');
-        return false;
-      }
-      return true;
-    });
-    setPhotos((prev) => [...prev, ...incoming].slice(0, 5));
-  };
-
-  const handleRemovePhoto = (idx: number) => {
-    setPhotos((prev) => prev.filter((_, i) => i !== idx));
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!categoryId) {
@@ -136,6 +156,14 @@ export const ResidentReportIssuePage: React.FC = () => {
     }
     if (!description.trim()) {
       showToast('Add Description', 'Please enter a short description of the problem.', 'error');
+      return;
+    }
+    if (latitude === null || longitude === null || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      showToast(
+        'Select Map Location',
+        'Please click Use My GPS or place a pin on the map to set the issue location.',
+        'error'
+      );
       return;
     }
     if (!addressDescription.trim()) {
@@ -155,6 +183,8 @@ export const ResidentReportIssuePage: React.FC = () => {
       fd.append('Longitude', String(longitude));
       fd.append('AddressDescription', addressDescription.trim());
       if (areaOrWard.trim()) fd.append('AreaOrWard', areaOrWard.trim());
+      if (user?.wardId) fd.append('WardId', user.wardId);
+      if (user?.townOrSuburb) fd.append('TownOrSuburb', user.townOrSuburb);
       fd.append('ClientSubmissionKey', `${Date.now()}-${Math.random().toString(36).slice(2)}`);
       photos.forEach((p) => fd.append('Photos', p));
 
@@ -177,8 +207,14 @@ export const ResidentReportIssuePage: React.FC = () => {
     setDescription('');
     setCustomTitle('');
     setTitleManuallyEdited(false);
+    setLatitude(null);
+    setLongitude(null);
+    setAccuracyMeters(undefined);
+    setGpsStatus('idle');
+    setGpsFeedback(null);
     setAddressDescription('');
     setPhotos([]);
+    reverseGeocode.reset();
   };
 
   if (submittedReport) {
@@ -210,7 +246,23 @@ export const ResidentReportIssuePage: React.FC = () => {
   return (
     <form onSubmit={handleSubmit}>
       <div className="fixit-page-header">
-        <h1 className="mb-0">Report an Issue</h1>
+        <div>
+          <h1 className="mb-0">Report an Issue</h1>
+          <div className="small text-muted mt-1">
+            {user?.municipalityName ? (
+              <>
+                <i className="bi bi-building me-1 fixit-accent-icon" />
+                Submitting to <strong>{user.municipalityName}</strong>
+                {user.wardName ? ` · ${user.wardName}` : ''}
+              </>
+            ) : (
+              <span className="text-warning-emphasis">
+                <i className="bi bi-exclamation-triangle me-1" />
+                Your municipality is pending verification — this report will be routed to central review.
+              </span>
+            )}
+          </div>
+        </div>
         <Link to="/resident" className="btn btn-sm btn-outline-charcoal">
           <i className="bi bi-arrow-left me-1" /> Back
         </Link>
@@ -305,58 +357,92 @@ export const ResidentReportIssuePage: React.FC = () => {
             variant="outline"
             size="sm"
             icon="bi-crosshair"
-            onClick={() => captureGps(false)}
+            loading={gpsStatus === 'detecting'}
+            loadingLabel="Detecting GPS..."
+            onClick={() => void handleUseMyGps()}
           >
-            {gpsStatus === 'detecting' ? 'Detecting...' : 'Use My GPS'}
+            Use My GPS
           </ActionButton>
         </div>
         <div className="card-body">
           <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 small">
             <span className="text-muted">
               <i className="bi bi-geo-alt-fill me-1 fixit-accent-icon" />
-              {gpsStatus === 'detected'
-                ? 'GPS detected — drag pin or click map to adjust'
-                : gpsStatus === 'detecting'
-                ? 'Detecting your GPS location...'
-                : 'Click map or drag pin to set exact location'}
+              {gpsStatus === 'detecting'
+                ? 'Requesting your real GPS location...'
+                : gpsStatus === 'detected'
+                ? `GPS location detected${accuracyMeters ? ` (±${accuracyMeters} m)` : ''} — drag pin or click map to fine-tune`
+                : latitude !== null && longitude !== null
+                ? 'Pin placed — drag pin or click map to adjust'
+                : 'Click Use My GPS or click the map to place a pin'}
             </span>
             <span className="font-monospace text-muted">
-              {latitude.toFixed(6)}, {longitude.toFixed(6)}
+              {latitude !== null && longitude !== null
+                ? `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`
+                : 'No coordinates selected'}
             </span>
           </div>
+
+          {gpsFeedback && (
+            <div className="alert alert-warning py-2 px-3 small d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <div>
+                <strong>{gpsFeedback.title}:</strong> {gpsFeedback.message}
+              </div>
+              {gpsFeedback.canRetry && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-charcoal"
+                  onClick={() => void handleUseMyGps()}
+                >
+                  <i className="bi bi-arrow-clockwise me-1" /> Retry GPS
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="mb-3">
             <LocationMapPicker
               latitude={latitude}
               longitude={longitude}
+              accuracyMeters={accuracyMeters}
               interactive
-              onChange={(lat, lng) => {
-                setLatitude(lat);
-                setLongitude(lng);
-              }}
+              onChange={handleMapPinChange}
             />
           </div>
 
           <div className="row g-3">
             <div className="col-md-8">
-              <label className="form-label small fw-semibold">Street Address or Landmark *</label>
+              <div className="d-flex justify-content-between align-items-center">
+                <label className="form-label small fw-semibold mb-1">
+                  Street Address or Landmark *
+                </label>
+                {reverseGeocode.resolving && (
+                  <span className="small text-muted">
+                    <span className="spinner-border spinner-border-sm me-1" style={{ width: '0.75rem', height: '0.75rem' }} />
+                    Detecting address...
+                  </span>
+                )}
+              </div>
               <input
                 type="text"
                 className="form-control"
                 required
                 value={addressDescription}
                 onChange={(e) => setAddressDescription(e.target.value)}
-                placeholder="e.g., 142 Oxford Road, near traffic light"
+                placeholder="Auto-filled from map pin, or type street address / landmark"
               />
+              {reverseGeocode.error && (
+                <div className="form-text text-warning-emphasis">{reverseGeocode.error}</div>
+              )}
             </div>
             <div className="col-md-4">
-              <label className="form-label small fw-semibold">Ward / Suburb</label>
+              <label className="form-label small fw-semibold mb-1">Ward / Suburb</label>
               <input
                 type="text"
                 className="form-control"
                 value={areaOrWard}
                 onChange={(e) => setAreaOrWard(e.target.value)}
-                placeholder="e.g., Ward 12"
+                placeholder="e.g., Ward 12 or Suburb"
               />
             </div>
           </div>
@@ -373,49 +459,7 @@ export const ResidentReportIssuePage: React.FC = () => {
           <span className="small text-muted">{photos.length} / 5</span>
         </div>
         <div className="card-body">
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="d-none"
-            onChange={(e) => {
-              handleAddFiles(e.target.files);
-              e.target.value = '';
-            }}
-          />
-          <input
-            ref={galleryInputRef}
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp"
-            multiple
-            className="d-none"
-            onChange={(e) => {
-              handleAddFiles(e.target.files);
-              e.target.value = '';
-            }}
-          />
-
-          <div className="d-flex flex-wrap gap-2">
-            <ActionButton
-              variant="outline"
-              icon="bi-camera"
-              disabled={photos.length >= 5}
-              onClick={() => cameraInputRef.current?.click()}
-            >
-              Take Photo
-            </ActionButton>
-            <ActionButton
-              variant="outline"
-              icon="bi-images"
-              disabled={photos.length >= 5}
-              onClick={() => galleryInputRef.current?.click()}
-            >
-              Choose from Gallery
-            </ActionButton>
-          </div>
-
-          <PhotoPreviewGrid files={photos} onRemove={handleRemovePhoto} />
+          <PhotoCaptureSection photos={photos} onChange={setPhotos} />
         </div>
       </section>
 

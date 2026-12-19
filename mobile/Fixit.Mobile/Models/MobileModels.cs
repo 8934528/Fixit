@@ -16,10 +16,44 @@ public class OfflineReportDraft
     public Guid CategoryId { get; set; }
     public string CategoryName { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
-    public decimal Latitude { get; set; }
-    public decimal Longitude { get; set; }
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
     public string AddressDescription { get; set; } = string.Empty;
     public string? AreaOrWard { get; set; }
     public DateTime SavedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
+public enum DeviceLocationStatus
+{
+    Success,
+    PermissionDenied,
+    LocationDisabled,
+    Unsupported,
+    Timeout,
+    Unavailable
+}
+
+public sealed record DeviceLocationResult(
+    bool Success,
+    DeviceLocationStatus Status,
+    decimal? Latitude,
+    decimal? Longitude,
+    double? AccuracyMeters,
+    string Message
+);
+
+public enum DevicePhotoStatus
+{
+    Success,
+    Cancelled,
+    PermissionDenied,
+    Unavailable,
+    ValidationFailed
+}
+
+public sealed record DevicePhotoResult(
+    bool Success,
+    DevicePhotoStatus Status,
+    SelectedPhotoFile? Photo,
+    string? Message
+);

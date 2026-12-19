@@ -27,21 +27,25 @@ public class UsersController(IUserService userService) : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Policy = "StaffOrAdmin")]
+    [Authorize(Policy = "WorkerOrStaffOrAdmin")]
     public async Task<ActionResult<ApiResponse<PagedResult<UserProfileDto>>>> GetUsers(
         [FromQuery] string? search,
         [FromQuery] string? role,
         [FromQuery] AccountStatus? status,
+        [FromQuery] Guid? municipalityId,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 15,
         CancellationToken ct = default)
     {
-        var result = await userService.GetUsersAsync(new UserQueryFilter(search, role, status, pageNumber, pageSize), ct);
+        var result = await userService.GetUsersAsync(
+            new UserQueryFilter(search, role, status, municipalityId, pageNumber, pageSize),
+            this.GetCurrentUserId(),
+            ct);
         return Ok(ApiResponse<PagedResult<UserProfileDto>>.Ok(result));
     }
 
     [HttpPost]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<ActionResult<ApiResponse<UserProfileDto>>> CreateStaffUser([FromBody] CreateStaffUserRequest request, CancellationToken ct)
     {
         var created = await userService.CreateStaffUserAsync(
@@ -51,11 +55,11 @@ public class UsersController(IUserService userService) : ControllerBase
             this.GetClientIp(),
             ct);
 
-        return StatusCode(StatusCodes.Status201Created, ApiResponse<UserProfileDto>.Ok(created, "Staff user account created."));
+        return StatusCode(StatusCodes.Status201Created, ApiResponse<UserProfileDto>.Ok(created, "User account created."));
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<ActionResult<ApiResponse<UserProfileDto>>> AdminUpdateUser(
         Guid id,
         [FromBody] AdminUpdateUserRequest request,
@@ -73,7 +77,7 @@ public class UsersController(IUserService userService) : ControllerBase
     }
 
     [HttpPatch("{id:guid}/status")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = "StaffOrAdmin")]
     public async Task<ActionResult<ApiResponse<UserProfileDto>>> SetAccountStatus(
         Guid id,
         [FromQuery] AccountStatus status,

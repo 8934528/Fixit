@@ -26,7 +26,7 @@ import '../../styles/pages/report-detail.css';
 
 export const ReportDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { user, hasRole } = useAuth();
+  const { user } = useAuth();
   const { showToast } = useToast();
 
   const [report, setReport] = useState<ReportDetail | null>(null);
@@ -50,10 +50,12 @@ export const ReportDetailPage: React.FC = () => {
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
 
   const primaryRole = getPrimaryRole(user?.roles);
-  const isStaffOrAdmin = hasRole('Administrator', 'MunicipalStaff');
-  const isWorker = !isStaffOrAdmin && hasRole('MaintenanceWorker');
+  const isAdmin = primaryRole === 'Administrator';
+  const isMunicipalStaff = primaryRole === 'MunicipalStaff';
+  const isStaffOrAdmin = isAdmin || isMunicipalStaff;
+  const isWorker = primaryRole === 'MaintenanceWorker';
   const isResident = primaryRole === 'Resident';
-  const canManageStatus = isStaffOrAdmin || isWorker;
+  const canManageStatus = isMunicipalStaff || isWorker;
 
   const backRoute =
     primaryRole === 'Resident'
@@ -74,10 +76,10 @@ export const ReportDetailPage: React.FC = () => {
       )
       .finally(() => setLoading(false));
 
-    if (isStaffOrAdmin) {
+    if (isMunicipalStaff) {
       teamsApi.getAll(false).then(setTeams).catch(() => {});
     }
-  }, [id, isStaffOrAdmin, showToast]);
+  }, [id, isMunicipalStaff, showToast]);
 
   if (loading || !report) {
     return <LoadingState message="Loading report..." />;
@@ -89,7 +91,7 @@ export const ReportDetailPage: React.FC = () => {
     report.residentId === user?.id &&
     ['Submitted', 'UnderReview', 'AwaitingInformation'].includes(report.status);
   const canStaffVerify =
-    isStaffOrAdmin && (report.status === 'Submitted' || report.status === 'UnderReview');
+    isMunicipalStaff && (report.status === 'Submitted' || report.status === 'UnderReview');
 
   const handleAcknowledge = async () => {
     setQuickBusy(true);
@@ -269,7 +271,7 @@ export const ReportDetailPage: React.FC = () => {
             </ActionButton>
           )}
 
-          {isStaffOrAdmin && (
+          {isMunicipalStaff && (
             <ActionButton
               variant="outline"
               size="sm"

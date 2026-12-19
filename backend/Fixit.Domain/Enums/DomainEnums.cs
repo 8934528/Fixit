@@ -59,3 +59,52 @@ public enum NotificationDeliveryStatus
     Read = 4
 }
 
+public enum SouthAfricanProvince
+{
+    EasternCape = 1,
+    FreeState = 2,
+    Gauteng = 3,
+    KwaZuluNatal = 4,
+    Limpopo = 5,
+    Mpumalanga = 6,
+    NorthernCape = 7,
+    NorthWest = 8,
+    WesternCape = 9
+}
+
+public enum MunicipalityType
+{
+    District = 2,
+    Local = 3
+}
+
+public enum MunicipalitySuggestionStatus
+{
+    Pending = 1,
+    Approved = 2,
+    Rejected = 3,
+    Merged = 4
+}
+
+public enum MunicipalityVerificationStatus
+{
+    Verified = 1,
+    PendingVerification = 2,
+    UnverifiedLegacy = 3
+}
+
+public enum OfficialDocumentCategory
+{
+    MunicipalityOverview = 1,
+    ReportsAndInfrastructure = 2,
+    MaintenanceOperations = 3,
+    UsersAndSystemActivity = 4,
+    SystemSummaryAndPerformance = 5
+}
+
+public enum DocumentGenerationStatus
+{
+    Completed = 1,
+    Failed = 2
+}
+

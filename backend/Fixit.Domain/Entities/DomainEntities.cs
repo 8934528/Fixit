@@ -2,6 +2,83 @@ using Fixit.Domain.Enums;
 
 namespace Fixit.Domain.Entities;
 
+public class Municipality
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string OfficialCode { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public SouthAfricanProvince Province { get; set; }
+    public MunicipalityType Type { get; set; }
+
+    public Guid? DistrictMunicipalityId { get; set; }
+    public Municipality? DistrictMunicipality { get; set; }
+
+    public bool IsActive { get; set; } = true;
+    public bool IsArchived { get; set; }
+    public string? DataSource { get; set; }
+    public string? DataVersion { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public ICollection<Municipality> LocalMunicipalities { get; set; } = new List<Municipality>();
+    public ICollection<Ward> Wards { get; set; } = new List<Ward>();
+    public ICollection<User> Users { get; set; } = new List<User>();
+    public ICollection<MaintenanceTeam> MaintenanceTeams { get; set; } = new List<MaintenanceTeam>();
+    public ICollection<CommunityReport> Reports { get; set; } = new List<CommunityReport>();
+}
+
+public class Ward
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid MunicipalityId { get; set; }
+    public Municipality Municipality { get; set; } = null!;
+
+    public int WardNumber { get; set; }
+    public string? OfficialCode { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public ICollection<User> Residents { get; set; } = new List<User>();
+    public ICollection<CommunityReport> Reports { get; set; } = new List<CommunityReport>();
+}
+
+public class MunicipalitySuggestion
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string SuggestedName { get; set; } = string.Empty;
+    public string NormalizedName { get; set; } = string.Empty;
+    public SouthAfricanProvince Province { get; set; }
+    public MunicipalityType? MunicipalityType { get; set; }
+
+    public Guid SubmittedByUserId { get; set; }
+    public User SubmittedByUser { get; set; } = null!;
+
+    public MunicipalitySuggestionStatus Status { get; set; } = MunicipalitySuggestionStatus.Pending;
+    public string? ReviewNotes { get; set; }
+
+    public Guid? ReviewedByAdminId { get; set; }
+    public User? ReviewedByAdmin { get; set; }
+    public DateTime? ReviewedAtUtc { get; set; }
+
+    public Guid? ApprovedMunicipalityId { get; set; }
+    public Municipality? ApprovedMunicipality { get; set; }
+
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public class ReferenceDataImport
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string DatasetName { get; set; } = string.Empty;
+    public string Source { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
+    public int RecordCount { get; set; }
+    public DateTime ImportedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
 public class User
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -9,9 +86,23 @@ public class User
     public string Email { get; set; } = string.Empty;
     public string? PhoneNumber { get; set; }
     public string? ResidentialArea { get; set; }
+    public string? TownOrSuburb { get; set; }
     public string? Department { get; set; }
     public string PasswordHash { get; set; } = string.Empty;
     public AccountStatus Status { get; set; } = AccountStatus.Active;
+
+    public Guid? MunicipalityId { get; set; }
+    public Municipality? Municipality { get; set; }
+
+    public Guid? WardId { get; set; }
+    public Ward? Ward { get; set; }
+
+    public MunicipalityVerificationStatus MunicipalityVerificationStatus { get; set; } = MunicipalityVerificationStatus.Verified;
+    public bool RequiresMunicipalityReview { get; set; }
+
+    public Guid? CreatedByUserId { get; set; }
+    public User? CreatedByUser { get; set; }
+
     public int FailedLoginAttempts { get; set; }
     public DateTime? LockoutEndUtc { get; set; }
     public string? PasswordResetTokenHash { get; set; }
@@ -26,6 +117,7 @@ public class User
     public ICollection<Notification> Notifications { get; set; } = new List<Notification>();
     public NotificationPreference? NotificationPreference { get; set; }
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();
+    public ICollection<MunicipalitySuggestion> MunicipalitySuggestions { get; set; } = new List<MunicipalitySuggestion>();
 }
 
 public class Role
@@ -74,6 +166,15 @@ public class CommunityReport
 
     public Guid ResidentId { get; set; }
     public User Resident { get; set; } = null!;
+
+    public Guid? MunicipalityId { get; set; }
+    public Municipality? Municipality { get; set; }
+
+    public Guid? WardId { get; set; }
+    public Ward? Ward { get; set; }
+
+    public string? TownOrSuburb { get; set; }
+    public bool RequiresCentralReview { get; set; }
 
     public ReportPriority Priority { get; set; } = ReportPriority.Medium;
     public ReportStatus Status { get; set; } = ReportStatus.Submitted;
@@ -154,6 +255,14 @@ public class MaintenanceTeam
 
     public Guid? SupervisorId { get; set; }
     public User? Supervisor { get; set; }
+
+    public Guid? MunicipalityId { get; set; }
+    public Municipality? Municipality { get; set; }
+
+    public Guid? CreatedByUserId { get; set; }
+    public User? CreatedByUser { get; set; }
+
+    public bool RequiresMunicipalityReview { get; set; }
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
@@ -297,5 +406,33 @@ public class RefreshToken
     public bool IsExpired => DateTime.UtcNow >= ExpiresAtUtc;
     public bool IsRevoked => RevokedAtUtc.HasValue;
     public bool IsActive => !IsRevoked && !IsExpired;
+}
+
+public class OfficialDocumentRecord
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string DocumentNumber { get; set; } = string.Empty;
+    public OfficialDocumentCategory Category { get; set; }
+    public string DocumentTitle { get; set; } = string.Empty;
+
+    public Guid GeneratedByUserId { get; set; }
+    public User GeneratedByUser { get; set; } = null!;
+    public string GeneratedByFullName { get; set; } = string.Empty;
+    public string GeneratedByRole { get; set; } = string.Empty;
+
+    public Guid? MunicipalityId { get; set; }
+    public Municipality? Municipality { get; set; }
+    public string? MunicipalityName { get; set; }
+
+    public DocumentGenerationStatus Status { get; set; } = DocumentGenerationStatus.Completed;
+    public int RecordCount { get; set; }
+    public string? FailureReason { get; set; }
+    public DateTime GeneratedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public class OfficialDocumentSequence
+{
+    public string ScopeKey { get; set; } = string.Empty;
+    public long LastNumber { get; set; }
 }
 

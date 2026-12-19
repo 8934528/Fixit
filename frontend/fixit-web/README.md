@@ -1,36 +1,36 @@
 # Fixit Web Portal
 
-This folder contains the web portal for Fixit, built with React, TypeScript, Vite, and Bootstrap 5.
+This is the web portal for Fixit. It is built with React, TypeScript, Vite, Bootstrap 5, and Bootstrap Icons.
 
-## Features
+## Role Interfaces
 
-- **Resident Self-Registration & Reporting:** Residents can register their own accounts at `/register`, sign in, submit geo-tagged community reports with photos, and track resolution progress.
-- **Staff & Worker Account Administration:** Administrators have a dedicated **Staff & Worker Accounts** section (`/users`) to create and manage Municipal Staff and Maintenance Worker accounts.
-- **Role-Based Dashboards:** Live operational counters and analytical charts for Administrators, Municipal Staff, and Maintenance Workers.
-- **Interactive OpenStreetMap View:** Leaflet map displaying geo-tagged report markers with status, category, priority, and ward filters.
-- **Dispatch & Lifecycle Management:** Report verification, maintenance team assignment, worker acknowledgement, status transitions, and photo uploads.
-- **Governance:** Maintenance team management, category/SLA configuration, notification center, and read-only administrator audit logs.
+The web portal gives each role its own layout and navigation:
 
-## Quick Start
+- **Administrator:** System overview, municipality management, municipality suggestions, Municipal Staff management, resident directory, read-only views of workers and teams, reports, audit logs, and settings.
+- **Municipal Staff:** Municipality-scoped overview, report queue, Maintenance Worker management, Maintenance Team management and team detail pages, report map, notifications, and profile.
+- **Maintenance Worker:** Assigned team tasks, My Team view, completed tasks, notifications, and profile.
+- **Resident:** Home dashboard, municipality-aware issue reporting with GPS and photos, My Reports tracking, notifications, and profile with municipality updates.
 
-1. Install packages:
+## Setup and Commands
 
-   ```powershell
-   npm install
-   ```
+1. Install dependencies:
 
-2. Start the development server:
+```powershell
+npm install
+```
 
-   ```powershell
-   npm run dev
-   ```
+2. Run in development mode:
+
+```powershell
+npm run dev
+```
 
 3. Build for production:
 
-   ```powershell
-   npm run build
-   ```
+```powershell
+npm run build
+```
 
-## Configuration
+## API Connection
 
-The web app connects to `http://localhost:5080/api` by default. You can change this URL by setting `VITE_API_BASE_URL` in your environment.
+The web app connects to `http://localhost:5080/api` by default. Set `VITE_API_BASE_URL` in your environment to point to a different backend URL.

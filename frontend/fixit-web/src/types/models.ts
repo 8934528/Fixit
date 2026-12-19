@@ -21,6 +21,104 @@ export type PhotoType = 'Submission' | 'Progress' | 'Resolution';
 
 export type NotificationDeliveryStatus = 'Pending' | 'Delivered' | 'Failed' | 'Read';
 
+export type SouthAfricanProvince =
+  | 'EasternCape'
+  | 'FreeState'
+  | 'Gauteng'
+  | 'KwaZuluNatal'
+  | 'Limpopo'
+  | 'Mpumalanga'
+  | 'NorthernCape'
+  | 'NorthWest'
+  | 'WesternCape';
+
+export type MunicipalityType = 'District' | 'Local';
+
+export type MunicipalitySuggestionStatus = 'Pending' | 'Approved' | 'Rejected' | 'Merged';
+
+export type MunicipalityVerificationStatus = 'Verified' | 'PendingVerification' | 'UnverifiedLegacy';
+
+export const PROVINCE_LABELS: Record<SouthAfricanProvince, string> = {
+  EasternCape: 'Eastern Cape',
+  FreeState: 'Free State',
+  Gauteng: 'Gauteng',
+  KwaZuluNatal: 'KwaZulu-Natal',
+  Limpopo: 'Limpopo',
+  Mpumalanga: 'Mpumalanga',
+  NorthernCape: 'Northern Cape',
+  NorthWest: 'North West',
+  WesternCape: 'Western Cape',
+};
+
+export interface Municipality {
+  id: string;
+  officialCode: string;
+  name: string;
+  province: SouthAfricanProvince;
+  type: MunicipalityType;
+  districtMunicipalityId?: string;
+  districtMunicipalityName?: string;
+  districtMunicipalityCode?: string;
+  isActive: boolean;
+  isArchived: boolean;
+  dataSource?: string;
+  dataVersion?: string;
+  wardCount: number;
+  localMunicipalityCount: number;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
+export interface Ward {
+  id: string;
+  municipalityId: string;
+  municipalityName: string;
+  wardNumber: number;
+  officialCode?: string;
+  name: string;
+  isActive: boolean;
+  createdAtUtc: string;
+}
+
+export interface MunicipalitySuggestion {
+  id: string;
+  suggestedName: string;
+  province: SouthAfricanProvince;
+  municipalityType?: MunicipalityType;
+  submittedByUserId: string;
+  submittedByName: string;
+  submittedByEmail: string;
+  status: MunicipalitySuggestionStatus;
+  reviewNotes?: string;
+  reviewedByAdminId?: string;
+  reviewedByAdminName?: string;
+  reviewedAtUtc?: string;
+  approvedMunicipalityId?: string;
+  approvedMunicipalityName?: string;
+  createdAtUtc: string;
+}
+
+export interface MunicipalitySummary {
+  municipality: Municipality;
+  totalReports: number;
+  openReports: number;
+  inProgressReports: number;
+  resolvedReports: number;
+  residentCount: number;
+  municipalStaff: UserProfile[];
+  maintenanceWorkers: UserProfile[];
+  maintenanceTeams: MaintenanceTeam[];
+}
+
+export interface ReferenceDataImport {
+  id: string;
+  datasetName: string;
+  source: string;
+  version: string;
+  recordCount: number;
+  importedAtUtc: string;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   message: string;
@@ -45,9 +143,18 @@ export interface UserProfile {
   email: string;
   phoneNumber?: string;
   residentialArea?: string;
+  townOrSuburb?: string;
   department?: string;
   status: AccountStatus;
   roles: RoleName[];
+  municipalityId?: string;
+  municipalityName?: string;
+  municipalityCode?: string;
+  province?: SouthAfricanProvince;
+  wardId?: string;
+  wardName?: string;
+  municipalityVerificationStatus: MunicipalityVerificationStatus;
+  requiresMunicipalityReview: boolean;
   createdAtUtc: string;
   lastLoginAtUtc?: string;
 }
@@ -89,6 +196,11 @@ export interface MaintenanceTeam {
   description: string;
   coverageArea?: string;
   isActive: boolean;
+  municipalityId?: string;
+  municipalityName?: string;
+  createdByUserId?: string;
+  createdByName?: string;
+  requiresMunicipalityReview?: boolean;
   supervisorId?: string;
   supervisorName?: string;
   activeReportCount: number;
@@ -110,6 +222,12 @@ export interface ReportSummary {
   longitude: number;
   addressDescription: string;
   areaOrWard?: string;
+  municipalityId?: string;
+  municipalityName?: string;
+  wardId?: string;
+  wardName?: string;
+  townOrSuburb?: string;
+  requiresCentralReview?: boolean;
   residentId: string;
   residentName?: string;
   assignedTeamId?: string;
@@ -184,6 +302,12 @@ export interface ReportDetail {
   longitude: number;
   addressDescription: string;
   areaOrWard?: string;
+  municipalityId?: string;
+  municipalityName?: string;
+  wardId?: string;
+  wardName?: string;
+  townOrSuburb?: string;
+  requiresCentralReview?: boolean;
   residentId: string;
   residentName?: string;
   residentEmail?: string;
@@ -222,6 +346,9 @@ export interface MapReportMarker {
   longitude: number;
   addressDescription: string;
   areaOrWard?: string;
+  municipalityId?: string;
+  municipalityName?: string;
+  requiresCentralReview?: boolean;
   assignedTeamName?: string;
   submittedAtUtc: string;
 }
@@ -302,5 +429,54 @@ export interface AuditLogItem {
   changeSummary: string;
   ipAddress?: string;
   timestampUtc: string;
+}
+
+export interface ReverseGeocodeResult {
+  latitude: number;
+  longitude: number;
+  formattedAddress?: string | null;
+  streetAddress?: string | null;
+  suburb?: string | null;
+  cityOrTown?: string | null;
+  province?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+  landmark?: string | null;
+  provider: string;
+  resolved: boolean;
+}
+
+export type OfficialDocumentCategory =
+  | 'MunicipalityOverview'
+  | 'ReportsAndInfrastructure'
+  | 'MaintenanceOperations'
+  | 'UsersAndSystemActivity'
+  | 'SystemSummaryAndPerformance';
+
+export type DocumentGenerationStatus = 'Completed' | 'Failed';
+
+export interface OfficialDocumentCategoryInfo {
+  category: OfficialDocumentCategory;
+  key: string;
+  title: string;
+  description: string;
+  supportsMunicipalityFilter: boolean;
+}
+
+export interface OfficialDocumentRecord {
+  id: string;
+  documentNumber: string;
+  category: OfficialDocumentCategory;
+  categoryLabel: string;
+  documentTitle: string;
+  generatedByUserId: string;
+  generatedByFullName: string;
+  generatedByRole: string;
+  municipalityId?: string | null;
+  municipalityName?: string | null;
+  status: DocumentGenerationStatus;
+  recordCount: number;
+  failureReason?: string | null;
+  generatedAtUtc: string;
 }
 

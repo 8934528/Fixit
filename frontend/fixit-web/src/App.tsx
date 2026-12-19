@@ -29,8 +29,14 @@ const StaffOverviewPage = lazy(() =>
 const StaffQueuePage = lazy(() =>
   import('./pages/staff/StaffQueuePage').then((m) => ({ default: m.StaffQueuePage }))
 );
+const StaffWorkersPage = lazy(() =>
+  import('./pages/staff/StaffWorkersPage').then((m) => ({ default: m.StaffWorkersPage }))
+);
 const WorkerTasksPage = lazy(() =>
   import('./pages/worker/WorkerTasksPage').then((m) => ({ default: m.WorkerTasksPage }))
+);
+const WorkerMyTeamPage = lazy(() =>
+  import('./pages/worker/WorkerMyTeamPage').then((m) => ({ default: m.WorkerMyTeamPage }))
 );
 const WorkerCompletedTasksPage = lazy(() =>
   import('./pages/worker/WorkerCompletedTasksPage').then((m) => ({
@@ -39,6 +45,17 @@ const WorkerCompletedTasksPage = lazy(() =>
 );
 const AdminOverviewPage = lazy(() =>
   import('./pages/admin/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage }))
+);
+const MunicipalitiesPage = lazy(() =>
+  import('./pages/admin/MunicipalitiesPage').then((m) => ({ default: m.MunicipalitiesPage }))
+);
+const MunicipalitySuggestionsPage = lazy(() =>
+  import('./pages/admin/MunicipalitySuggestionsPage').then((m) => ({
+    default: m.MunicipalitySuggestionsPage,
+  }))
+);
+const TeamDetailPage = lazy(() =>
+  import('./pages/teams/TeamDetailPage').then((m) => ({ default: m.TeamDetailPage }))
 );
 const ReportsListPage = lazy(() =>
   import('./pages/reports/ReportsListPage').then((m) => ({ default: m.ReportsListPage }))
@@ -70,6 +87,11 @@ const AuditLogsPage = lazy(() =>
 );
 const SettingsPage = lazy(() =>
   import('./pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const OfficialDocumentsPage = lazy(() =>
+  import('./pages/documents/OfficialDocumentsPage').then((m) => ({
+    default: m.OfficialDocumentsPage,
+  }))
 );
 
 const PageFallback: React.FC = () => (
@@ -183,6 +205,14 @@ export function App() {
                     </ProtectedRoute>
                   }
                 />
+                <Route
+                  path="staff/workers"
+                  element={
+                    <ProtectedRoute allowedRoles={['MunicipalStaff']}>
+                      <StaffWorkersPage />
+                    </ProtectedRoute>
+                  }
+                />
 
                 {/* Maintenance Worker Field Portal */}
                 <Route
@@ -190,6 +220,14 @@ export function App() {
                   element={
                     <ProtectedRoute allowedRoles={['MaintenanceWorker']}>
                       <WorkerTasksPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="worker/team"
+                  element={
+                    <ProtectedRoute allowedRoles={['MaintenanceWorker']}>
+                      <WorkerMyTeamPage />
                     </ProtectedRoute>
                   }
                 />
@@ -212,10 +250,50 @@ export function App() {
                   }
                 />
                 <Route
+                  path="municipalities"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <MunicipalitiesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="municipalities/suggestions"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <MunicipalitySuggestionsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="admin/staff"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <UsersPage mode="MunicipalStaff" />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="admin/residents"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <UsersPage mode="Resident" />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="admin/workers"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator']}>
+                      <UsersPage mode="MaintenanceWorker" />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
                   path="users"
                   element={
                     <ProtectedRoute allowedRoles={['Administrator']}>
-                      <UsersPage />
+                      <UsersPage mode="All" />
                     </ProtectedRoute>
                   }
                 />
@@ -269,6 +347,22 @@ export function App() {
                   element={
                     <ProtectedRoute allowedRoles={['Administrator', 'MunicipalStaff']}>
                       <TeamsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="teams/:id"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator', 'MunicipalStaff']}>
+                      <TeamDetailPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="official-documents"
+                  element={
+                    <ProtectedRoute allowedRoles={['Administrator', 'MunicipalStaff']}>
+                      <OfficialDocumentsPage />
                     </ProtectedRoute>
                   }
                 />

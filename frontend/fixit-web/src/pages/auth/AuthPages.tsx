@@ -5,6 +5,11 @@ import { useToast } from '../../contexts/ToastContext';
 import { authApi } from '../../services/api';
 import { getRoleHomeRoute } from '../../config/navigation';
 import fixitLogo from '../../assets/fixit-logo.png';
+import fixitBackground from '../../assets/fixit-background.jpg';
+import {
+  MunicipalitySelector,
+  type MunicipalitySelectionValue,
+} from '../../components/common/MunicipalitySelector';
 import '../../styles/pages/auth.css';
 
 export const LoginPage: React.FC = () => {
@@ -32,11 +37,14 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div
-      className="min-vh-100 d-flex align-items-center justify-content-center p-3"
-      style={{ backgroundColor: '#252B2B' }}
-    >
-      <div className="card w-100" style={{ maxWidth: '460px' }}>
+    <div className="auth-bg-page">
+      <div
+        className="auth-bg-image"
+        style={{ backgroundImage: `url(${fixitBackground})` }}
+        aria-hidden="true"
+      />
+      <div className="auth-bg-overlay" aria-hidden="true" />
+      <div className="card w-100 auth-bg-card" style={{ maxWidth: '460px' }}>
         <div className="card-body p-4">
           <div className="text-center mb-4">
             <img
@@ -142,6 +150,17 @@ export const RegisterPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [residentialArea, setResidentialArea] = useState('');
+  const [munSelection, setMunSelection] = useState<MunicipalitySelectionValue>({
+    province: '',
+    districtMunicipalityId: '',
+    municipalityId: '',
+    wardId: '',
+    townOrSuburb: '',
+    municipalityNotListed: false,
+    suggestedMunicipalityName: '',
+    suggestedProvince: '',
+    suggestedMunicipalityType: '',
+  });
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -164,6 +183,19 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
+    if (!munSelection.municipalityNotListed && !munSelection.municipalityId) {
+      showToast('Municipality Required', 'Please select your municipality or choose "Other / Municipality not listed".', 'error');
+      return;
+    }
+
+    if (
+      munSelection.municipalityNotListed &&
+      (!munSelection.suggestedMunicipalityName.trim() || !munSelection.suggestedProvince)
+    ) {
+      showToast('Suggestion Required', 'Please enter the municipality name and province.', 'error');
+      return;
+    }
+
     setLoading(true);
     try {
       const profile = await register({
@@ -172,10 +204,25 @@ export const RegisterPage: React.FC = () => {
         password,
         phoneNumber: phoneNumber.trim() || undefined,
         residentialArea: residentialArea.trim() || undefined,
+        municipalityId: munSelection.municipalityNotListed ? undefined : munSelection.municipalityId,
+        wardId: munSelection.municipalityNotListed ? undefined : munSelection.wardId || undefined,
+        townOrSuburb: munSelection.townOrSuburb.trim() || undefined,
+        municipalityNotListed: munSelection.municipalityNotListed,
+        suggestedMunicipalityName: munSelection.municipalityNotListed
+          ? munSelection.suggestedMunicipalityName.trim()
+          : undefined,
+        suggestedProvince: munSelection.municipalityNotListed
+          ? munSelection.suggestedProvince || undefined
+          : undefined,
+        suggestedMunicipalityType: munSelection.municipalityNotListed
+          ? munSelection.suggestedMunicipalityType || undefined
+          : undefined,
       });
       showToast(
         'Account Registered',
-        `Welcome, ${profile.fullName}! You can now submit and track community reports.`,
+        profile.municipalityVerificationStatus === 'PendingVerification'
+          ? `Welcome, ${profile.fullName}! Your municipality suggestion has been submitted for verification.`
+          : `Welcome, ${profile.fullName}! You can now submit and track community reports.`,
         'success'
       );
       navigate(getRoleHomeRoute(profile.roles));
@@ -191,11 +238,14 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div
-      className="min-vh-100 d-flex align-items-center justify-content-center p-3"
-      style={{ backgroundColor: '#252B2B' }}
-    >
-      <div className="card w-100" style={{ maxWidth: '520px' }}>
+    <div className="auth-bg-page">
+      <div
+        className="auth-bg-image"
+        style={{ backgroundImage: `url(${fixitBackground})` }}
+        aria-hidden="true"
+      />
+      <div className="auth-bg-overlay" aria-hidden="true" />
+      <div className="card w-100 auth-bg-card" style={{ maxWidth: '960px' }}>
         <div className="card-body p-4">
           <div className="text-center mb-4">
             <img
@@ -211,78 +261,100 @@ export const RegisterPage: React.FC = () => {
           </div>
 
           <form onSubmit={handleSubmit}>
-            <div className="mb-3">
-              <label className="form-label fw-medium">Full Name *</label>
-              <div className="input-group">
-                <span className="input-group-text bg-light">
-                  <i className="bi bi-person" />
-                </span>
-                <input
-                  type="text"
-                  className="form-control"
-                  required
-                  maxLength={120}
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g., Thandiwe Nkosi"
-                />
-              </div>
-            </div>
+            {/* Row 1: Two columns — Personal details (left) & Municipality selection (right) */}
+            <div className="row g-4 mb-3">
+              <div className="col-lg-6">
+                <div className="mb-3">
+                  <label className="form-label fw-medium">Full Name *</label>
+                  <div className="input-group">
+                    <span className="input-group-text bg-light">
+                      <i className="bi bi-person" />
+                    </span>
+                    <input
+                      type="text"
+                      className="form-control"
+                      required
+                      maxLength={120}
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="e.g., Thandiwe Nkosi"
+                    />
+                  </div>
+                </div>
 
-            <div className="mb-3">
-              <label className="form-label fw-medium">Email Address *</label>
-              <div className="input-group">
-                <span className="input-group-text bg-light">
-                  <i className="bi bi-envelope" />
-                </span>
-                <input
-                  type="email"
-                  className="form-control"
-                  required
-                  maxLength={180}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.co.za"
-                />
-              </div>
-            </div>
+                <div className="mb-3">
+                  <label className="form-label fw-medium">Email Address *</label>
+                  <div className="input-group">
+                    <span className="input-group-text bg-light">
+                      <i className="bi bi-envelope" />
+                    </span>
+                    <input
+                      type="email"
+                      className="form-control"
+                      required
+                      maxLength={180}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@example.co.za"
+                    />
+                  </div>
+                </div>
 
-            <div className="row g-3 mb-3">
-              <div className="col-md-6">
-                <label className="form-label fw-medium">Phone Number</label>
-                <div className="input-group">
-                  <span className="input-group-text bg-light">
-                    <i className="bi bi-telephone" />
-                  </span>
-                  <input
-                    type="tel"
-                    className="form-control"
-                    maxLength={30}
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    placeholder="+27 72 000 0000"
+                <div className="row g-3">
+                  <div className="col-md-6">
+                    <label className="form-label fw-medium">Phone Number</label>
+                    <div className="input-group">
+                      <span className="input-group-text bg-light">
+                        <i className="bi bi-telephone" />
+                      </span>
+                      <input
+                        type="tel"
+                        className="form-control"
+                        maxLength={30}
+                        value={phoneNumber}
+                        onChange={(e) => setPhoneNumber(e.target.value)}
+                        placeholder="+27 72 000 0000"
+                      />
+                    </div>
+                  </div>
+                  <div className="col-md-6">
+                    <label className="form-label fw-medium">Residential Area / Street</label>
+                    <div className="input-group">
+                      <span className="input-group-text bg-light">
+                        <i className="bi bi-geo-alt" />
+                      </span>
+                      <input
+                        type="text"
+                        className="form-control"
+                        maxLength={120}
+                        value={residentialArea}
+                        onChange={(e) => setResidentialArea(e.target.value)}
+                        placeholder="e.g., Extension 4"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="col-lg-6">
+                <div className="border rounded p-3 bg-light h-100">
+                  <div className="small fw-bold mb-2">
+                    <i className="bi bi-building me-1" style={{ color: '#E88B32' }} />
+                    South African Municipality Selection
+                  </div>
+                  <MunicipalitySelector
+                    value={munSelection}
+                    onChange={setMunSelection}
+                    allowNotListed
+                    showWardAndTown
+                    required
                   />
                 </div>
               </div>
-              <div className="col-md-6">
-                <label className="form-label fw-medium">Residential Ward / Suburb</label>
-                <div className="input-group">
-                  <span className="input-group-text bg-light">
-                    <i className="bi bi-geo-alt" />
-                  </span>
-                  <input
-                    type="text"
-                    className="form-control"
-                    maxLength={120}
-                    value={residentialArea}
-                    onChange={(e) => setResidentialArea(e.target.value)}
-                    placeholder="e.g., Ward 12 - Rosebank"
-                  />
-                </div>
-              </div>
             </div>
 
-            <div className="row g-3 mb-3">
+            {/* Row 2: Passwords, submit button, and sign-in link */}
+            <div className="row g-3">
               <div className="col-md-6">
                 <label className="form-label fw-medium">Password *</label>
                 <div className="input-group">
@@ -307,6 +379,7 @@ export const RegisterPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+
               <div className="col-md-6">
                 <label className="form-label fw-medium">Confirm Password *</label>
                 <input
@@ -320,39 +393,44 @@ export const RegisterPage: React.FC = () => {
                   placeholder="Re-enter password"
                 />
               </div>
-            </div>
 
-            <div className="form-text small mb-3">
-              Password must be at least 8 characters long and include uppercase, lowercase, and numeric characters.
-            </div>
+              <div className="col-12">
+                <div className="form-text small">
+                  Password must be at least 8 characters long and include uppercase, lowercase, and numeric characters.
+                </div>
+              </div>
 
-            <button
-              type="submit"
-              className="btn btn-orange w-100 py-2"
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <span className="spinner-border spinner-border-sm me-2" />
-                  Creating Account...
-                </>
-              ) : (
-                <>
-                  <i className="bi bi-person-plus me-2" />
-                  Create Resident Account
-                </>
-              )}
-            </button>
+              <div className="col-12">
+                <button
+                  type="submit"
+                  className="btn btn-orange w-100 py-2"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm me-2" />
+                      Creating Account...
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-person-plus me-2" />
+                      Create Resident Account
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="col-12">
+                <hr className="my-2" />
+                <div className="text-center small">
+                  <span className="text-muted">Already have an account?</span>{' '}
+                  <Link to="/login" className="fw-semibold text-decoration-none">
+                    Sign In
+                  </Link>
+                </div>
+              </div>
+            </div>
           </form>
-
-          <hr className="my-4" />
-
-          <div className="text-center small">
-            <span className="text-muted">Already have an account?</span>{' '}
-            <Link to="/login" className="fw-semibold text-decoration-none">
-              Sign In
-            </Link>
-          </div>
         </div>
       </div>
     </div>

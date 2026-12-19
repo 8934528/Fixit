@@ -365,7 +365,22 @@ else
     private async Task UploadFieldPhotoAsync(bool isResolution)
     {
         if (_report is null) return;
-        var photo = await DeviceService.CaptureCameraPhotoAsync() ?? await DeviceService.PickGalleryPhotoAsync();
+        var cameraResult = await DeviceService.CaptureCameraPhotoAsync();
+        var photo = cameraResult.Photo;
+        if (!cameraResult.Success)
+        {
+            if (cameraResult.Status == DevicePhotoStatus.Cancelled) return;
+            var galleryResult = await DeviceService.PickGalleryPhotoAsync();
+            if (!galleryResult.Success)
+            {
+                if (galleryResult.Status != DevicePhotoStatus.Cancelled && !string.IsNullOrWhiteSpace(galleryResult.Message))
+                {
+                    Toast.ShowError("Photo Error", galleryResult.Message);
+                }
+                return;
+            }
+            photo = galleryResult.Photo;
+        }
         if (photo is null) return;
         try
         {

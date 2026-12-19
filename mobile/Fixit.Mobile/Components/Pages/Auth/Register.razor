@@ -7,34 +7,96 @@
     <div class="text-center mb-3">
         <img src="fixit-logo.png" alt="Fixit Logo" class="rounded mx-auto mb-2 d-block" style="width: 48px; height: 48px; object-fit: contain;" />
         <h1 class="h5 fw-bold mb-1">Resident Registration</h1>
-        <p class="text-muted small mb-0">Create your resident account to report issues in your ward</p>
+        <p class="text-muted small mb-0">Select your South African municipality to report issues</p>
     </div>
 
     <div class="mb-2">
         <label class="form-label small fw-semibold">Full Name *</label>
-        <input type="text" class="form-control" @bind="_fullName" placeholder="e.g., Thandiwe Nkosi" />
+        <input type="text" class="form-control form-control-sm" @bind="_fullName" placeholder="e.g., Thandiwe Nkosi" />
     </div>
 
     <div class="mb-2">
         <label class="form-label small fw-semibold">Email Address *</label>
-        <input type="email" class="form-control" @bind="_email" placeholder="name@example.co.za" />
+        <input type="email" class="form-control form-control-sm" @bind="_email" placeholder="name@example.co.za" />
     </div>
 
     <div class="mb-2">
         <label class="form-label small fw-semibold">Phone Number</label>
-        <input type="tel" class="form-control" @bind="_phone" placeholder="+27 72 000 0000" />
+        <input type="tel" class="form-control form-control-sm" @bind="_phone" placeholder="+27 72 000 0000" />
     </div>
 
-    <div class="mb-2">
-        <label class="form-label small fw-semibold">Ward / Suburb</label>
-        <input type="text" class="form-control" @bind="_area" placeholder="e.g., Ward 12 - Rosebank" />
+    <div class="border rounded p-2 mb-2 bg-light">
+        <div class="small fw-bold mb-2">Municipality Details</div>
+
+        <div class="mb-2">
+            <label class="form-label small fw-semibold mb-0">1. Province *</label>
+            <select class="form-select form-select-sm" @bind="_province" @bind:after="LoadDistrictsAsync">
+                <option value="">-- Select Province --</option>
+                @foreach (var p in Provinces)
+                {
+                    <option value="@p.Key">@p.Value</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-2">
+            <label class="form-label small fw-semibold mb-0">2. District Municipality *</label>
+            <select class="form-select form-select-sm" disabled="@string.IsNullOrWhiteSpace(_province)" @bind="_selectedDistrictId" @bind:after="LoadLocalMunicipalitiesAsync">
+                <option value="">@(string.IsNullOrWhiteSpace(_province) ? "-- Select Province first --" : $"-- Select District ({_districts.Count}) --")</option>
+                @foreach (var d in _districts)
+                {
+                    <option value="@d.Id">@d.Name (@d.OfficialCode)</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-2">
+            <label class="form-label small fw-semibold mb-0">3. Local Municipality *</label>
+            <select class="form-select form-select-sm" @bind="_selectedMunicipalityValue" @bind:after="OnMunicipalityChangedAsync">
+                <option value="">@(string.IsNullOrWhiteSpace(_selectedDistrictId) ? "-- Select District Municipality first --" : $"-- Select Local Municipality ({_localMunicipalities.Count}) --")</option>
+                @foreach (var m in _localMunicipalities)
+                {
+                    <option value="@m.Id">@m.Name (@m.OfficialCode)</option>
+                }
+                <option value="__NOT_LISTED__">Other / Municipality not listed</option>
+            </select>
+        </div>
+
+        @if (_notListed)
+        {
+            <div class="p-2 border rounded bg-white mb-2 small">
+                <div class="fw-semibold mb-1">Suggest Missing Municipality</div>
+                <input type="text" class="form-control form-control-sm mb-2" @bind="_suggestedName" placeholder="Enter official municipality name" />
+                <div class="text-muted">Your suggestion will be verified by an Administrator. Reports submitted before verification go to central review.</div>
+            </div>
+        }
+        else
+        {
+            @if (_wards.Count > 0)
+            {
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-0">Ward (Optional)</label>
+                    <select class="form-select form-select-sm" @bind="_wardId">
+                        <option value="">-- Select Ward --</option>
+                        @foreach (var w in _wards)
+                        {
+                            <option value="@w.Id">Ward @w.WardNumber — @w.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="mb-1">
+                <label class="form-label small fw-semibold mb-0">Town or Suburb (Optional)</label>
+                <input type="text" class="form-control form-control-sm" @bind="_townOrSuburb" placeholder="e.g., Rosebank, Soweto" />
+            </div>
+        }
     </div>
 
     <div class="mb-2">
         <label class="form-label small fw-semibold">Password (min 8 chars, upper, lower, digit) *</label>
-        <div class="input-group">
+        <div class="input-group input-group-sm">
             <input type="@(_showPassword ? "text" : "password")" class="form-control" @bind="_password" placeholder="Min. 8 characters" />
-            <button type="button" class="btn btn-outline-secondary bg-light" @onclick="() => _showPassword = !_showPassword" aria-label="@(_showPassword ? "Hide password" : "Show password")" title="@(_showPassword ? "Hide password" : "Show password")">
+            <button type="button" class="btn btn-outline-secondary bg-light" @onclick="() => _showPassword = !_showPassword">
                 <i class="bi @(_showPassword ? "bi-eye-slash" : "bi-eye")"></i>
             </button>
         </div>
@@ -42,7 +104,7 @@
 
     <div class="mb-3">
         <label class="form-label small fw-semibold">Confirm Password *</label>
-        <input type="@(_showPassword ? "text" : "password")" class="form-control" @bind="_confirmPassword" placeholder="Re-enter password" />
+        <input type="@(_showPassword ? "text" : "password")" class="form-control form-control-sm" @bind="_confirmPassword" placeholder="Re-enter password" />
     </div>
 
     <button type="button" class="btn btn-orange w-100 mb-3" disabled="@_submitting" @onclick="HandleRegister">
@@ -64,14 +126,99 @@
 </div>
 
 @code {
+    private static readonly Dictionary<string, string> Provinces = new()
+    {
+        ["EasternCape"] = "Eastern Cape",
+        ["FreeState"] = "Free State",
+        ["Gauteng"] = "Gauteng",
+        ["KwaZuluNatal"] = "KwaZulu-Natal",
+        ["Limpopo"] = "Limpopo",
+        ["Mpumalanga"] = "Mpumalanga",
+        ["NorthernCape"] = "Northern Cape",
+        ["NorthWest"] = "North West",
+        ["WesternCape"] = "Western Cape"
+    };
+
     private string _fullName = string.Empty;
     private string _email = string.Empty;
     private string _phone = string.Empty;
-    private string _area = string.Empty;
+    private string _province = string.Empty;
+    private string _selectedDistrictId = string.Empty;
+    private string _selectedMunicipalityValue = string.Empty;
+    private string _wardId = string.Empty;
+    private string _townOrSuburb = string.Empty;
+    private string _suggestedName = string.Empty;
+    private bool _notListed;
     private string _password = string.Empty;
     private string _confirmPassword = string.Empty;
     private bool _showPassword;
     private bool _submitting;
+
+    private List<MunicipalityDto> _districts = [];
+    private List<MunicipalityDto> _localMunicipalities = [];
+    private List<WardDto> _wards = [];
+
+    private async Task LoadDistrictsAsync()
+    {
+        _selectedDistrictId = string.Empty;
+        _selectedMunicipalityValue = string.Empty;
+        _notListed = false;
+        _localMunicipalities = [];
+        _wards = [];
+        if (string.IsNullOrWhiteSpace(_province))
+        {
+            _districts = [];
+            return;
+        }
+
+        try
+        {
+            _districts = await Api.GetMunicipalitiesAsync(_province, "District");
+        }
+        catch
+        {
+            _districts = [];
+        }
+    }
+
+    private async Task LoadLocalMunicipalitiesAsync()
+    {
+        _selectedMunicipalityValue = string.Empty;
+        _notListed = false;
+        _wards = [];
+        if (string.IsNullOrWhiteSpace(_province) || !Guid.TryParse(_selectedDistrictId, out var districtId))
+        {
+            _localMunicipalities = [];
+            return;
+        }
+
+        try
+        {
+            _localMunicipalities = await Api.GetMunicipalitiesAsync(_province, "Local", districtId);
+        }
+        catch
+        {
+            _localMunicipalities = [];
+        }
+    }
+
+    private async Task OnMunicipalityChangedAsync()
+    {
+        _wardId = string.Empty;
+        _wards = [];
+        _notListed = _selectedMunicipalityValue == "__NOT_LISTED__";
+        if (!_notListed && Guid.TryParse(_selectedMunicipalityValue, out var munId))
+        {
+            try
+            {
+                _wards = await Api.GetWardsAsync(munId);
+            }
+            catch
+            {
+                _wards = [];
+            }
+        }
+    }
 
     private async Task HandleRegister()
     {
@@ -87,6 +234,31 @@
             return;
         }
 
+        Guid? munId = null;
+        Guid? wardId = null;
+
+        if (_notListed)
+        {
+            if (string.IsNullOrWhiteSpace(_suggestedName) || string.IsNullOrWhiteSpace(_province))
+            {
+                Toast.ShowError("Validation", "Please select a province and enter the municipality name.");
+                return;
+            }
+        }
+        else if (Guid.TryParse(_selectedMunicipalityValue, out var parsedMunId))
+        {
+            munId = parsedMunId;
+            if (Guid.TryParse(_wardId, out var parsedWardId))
+            {
+                wardId = parsedWardId;
+            }
+        }
+        else
+        {
+            Toast.ShowError("Municipality Required", "Please select your municipality or choose 'Other / Municipality not listed'.");
+            return;
+        }
+
         _submitting = true;
         try
         {
@@ -95,8 +267,16 @@
                 _email.Trim(),
                 _password,
                 string.IsNullOrWhiteSpace(_phone) ? null : _phone.Trim(),
-                string.IsNullOrWhiteSpace(_area) ? null : _area.Trim());
-            Toast.ShowSuccess("Registered", "Your resident account is ready.");
+                null,
+                munId,
+                wardId,
+                string.IsNullOrWhiteSpace(_townOrSuburb) ? null : _townOrSuburb.Trim(),
+                _notListed,
+                _notListed ? _suggestedName.Trim() : null,
+                _notListed ? _province : null);
+            Toast.ShowSuccess("Registered", _notListed
+                ? "Account created. Your municipality suggestion is awaiting verification."
+                : "Your resident account is ready.");
             Nav.NavigateTo("/");
         }
         catch (Exception ex)

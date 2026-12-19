@@ -1,0 +1,82 @@
+.official-docs-page .official-doc-panel,
+.official-docs-page .official-doc-toolbar,
+.official-docs-page .official-doc-history,
+.official-docs-page .btn,
+.official-docs-page .form-select {
+  border-radius: 0;
+}
+
+.official-doc-toolbar {
+  background-color: var(--fixit-surface);
+  border: 1px solid var(--fixit-border);
+  padding: 0.9rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.official-doc-panel {
+  background-color: var(--fixit-surface);
+  border: 1px solid var(--fixit-border);
+  border-top: 3px solid var(--fixit-charcoal);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+
+.official-doc-panel-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--fixit-charcoal);
+  margin-bottom: 0.35rem;
+}
+
+.official-doc-panel-desc {
+  font-size: 0.84rem;
+  color: var(--fixit-text-muted);
+  margin-bottom: 1rem;
+  line-height: 1.45;
+}
+
+.official-doc-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--fixit-border);
+}
+
+.official-doc-scope-tag {
+  font-size: 0.75rem;
+  color: var(--fixit-text-muted);
+}
+
+.official-doc-history {
+  background-color: var(--fixit-surface);
+  border: 1px solid var(--fixit-border);
+  margin-top: 1.5rem;
+}
+
+.official-doc-history-header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--fixit-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.official-doc-table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--fixit-text-muted);
+  border-bottom: 2px solid var(--fixit-charcoal);
+}
+
+.official-doc-table td {
+  font-size: 0.85rem;
+  vertical-align: middle;
+}

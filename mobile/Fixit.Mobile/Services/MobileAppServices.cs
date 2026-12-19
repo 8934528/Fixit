@@ -54,7 +54,10 @@ public class OfflineDraftService
 
 public class DeviceCapabilitiesService
 {
-    public async Task<(bool Success, decimal Latitude, decimal Longitude, string Message)> CaptureCurrentLocationAsync()
+    private const long MaxPhotoBytes = 5 * 1024 * 1024;
+    private static readonly string[] AllowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+
+    public async Task<DeviceLocationResult> CaptureCurrentLocationAsync(CancellationToken ct = default)
     {
         try
         {
@@ -66,55 +69,230 @@ public class DeviceCapabilitiesService
 
             if (status != PermissionStatus.Granted)
             {
-                return (false, -26.195246m, 28.034088m, "GPS permission was denied. You can retry or enter location details manually.");
+                return new DeviceLocationResult(
+                    Success: false,
+                    Status: DeviceLocationStatus.PermissionDenied,
+                    Latitude: null,
+                    Longitude: null,
+                    AccuracyMeters: null,
+                    Message: "Location permission is required to use GPS. Enable location permission in device settings to retry, or tap the map to place the pin manually.");
             }
 
-            var request = new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10));
-            var location = await Geolocation.Default.GetLocationAsync(request)
-                           ?? await Geolocation.Default.GetLastKnownLocationAsync();
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(16));
+
+            var request = new GeolocationRequest(GeolocationAccuracy.Best, TimeSpan.FromSeconds(15));
+            var location = await Geolocation.Default.GetLocationAsync(request, timeoutCts.Token);
 
             if (location is null)
             {
-                return (false, -26.195246m, 28.034088m, "Unable to acquire GPS fix. Please verify device location services or enter coordinates manually.");
+                return new DeviceLocationResult(
+                    Success: false,
+                    Status: DeviceLocationStatus.Unavailable,
+                    Latitude: null,
+                    Longitude: null,
+                    AccuracyMeters: null,
+                    Message: "Unable to determine your current GPS location. Verify device location services are enabled, then retry or place the pin manually on the map.");
             }
 
-            return (
-                true,
-                Math.Round((decimal)location.Latitude, 6),
-                Math.Round((decimal)location.Longitude, 6),
-                "GPS coordinates captured from device sensor."
-            );
+            return new DeviceLocationResult(
+                Success: true,
+                Status: DeviceLocationStatus.Success,
+                Latitude: Math.Round((decimal)location.Latitude, 6),
+                Longitude: Math.Round((decimal)location.Longitude, 6),
+                AccuracyMeters: location.Accuracy,
+                Message: "GPS location detected from your device.");
         }
-        catch (Exception ex)
+        catch (FeatureNotSupportedException)
         {
-            return (false, -26.195246m, 28.034088m, $"Location sensor unavailable ({ex.Message}). Please provide manual coordinates.");
+            return new DeviceLocationResult(
+                false,
+                DeviceLocationStatus.Unsupported,
+                null,
+                null,
+                null,
+                "GPS location is not supported on this device. Please tap the map to place the pin manually.");
         }
-    }
-
-    public async Task<SelectedPhotoFile?> CaptureCameraPhotoAsync()
-    {
-        if (!MediaPicker.Default.IsCaptureSupported)
+        catch (FeatureNotEnabledException)
         {
-            return null;
+            return new DeviceLocationResult(
+                false,
+                DeviceLocationStatus.LocationDisabled,
+                null,
+                null,
+                null,
+                "Device location services are turned off. Enable GPS / Location in your device settings and retry, or place the pin manually on the map.");
         }
-
-        var result = await MediaPicker.Default.CapturePhotoAsync();
-        return await ReadFileResultAsync(result);
+        catch (PermissionException)
+        {
+            return new DeviceLocationResult(
+                false,
+                DeviceLocationStatus.PermissionDenied,
+                null,
+                null,
+                null,
+                "Location permission was denied. Allow location access in device settings to use GPS, or place the pin manually on the map.");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new DeviceLocationResult(
+                false,
+                DeviceLocationStatus.Timeout,
+                null,
+                null,
+                null,
+                "Detecting your GPS location timed out. Ensure GPS is enabled and click Use My GPS to retry, or place the pin manually.");
+        }
+        catch (Exception)
+        {
+            return new DeviceLocationResult(
+                false,
+                DeviceLocationStatus.Unavailable,
+                null,
+                null,
+                null,
+                "Device location service is currently unavailable. Please retry or place the pin manually on the map.");
+        }
     }
 
-    public async Task<SelectedPhotoFile?> PickGalleryPhotoAsync()
+    public async Task<DevicePhotoResult> CaptureCameraPhotoAsync()
     {
-        var results = await MediaPicker.Default.PickPhotosAsync();
-        return await ReadFileResultAsync(results?.FirstOrDefault());
+        try
+        {
+            if (!MediaPicker.Default.IsCaptureSupported)
+            {
+                return new DevicePhotoResult(
+                    false,
+                    DevicePhotoStatus.Unavailable,
+                    null,
+                    "Camera capture is not supported on this device. You can use Choose from Gallery instead.");
+            }
+
+            var status = await Permissions.CheckStatusAsync<Permissions.Camera>();
+            if (status != PermissionStatus.Granted)
+            {
+                status = await Permissions.RequestAsync<Permissions.Camera>();
+            }
+
+            if (status != PermissionStatus.Granted)
+            {
+                return new DevicePhotoResult(
+                    false,
+                    DevicePhotoStatus.PermissionDenied,
+                    null,
+                    "Camera permission is required to take a photograph. Please allow camera access in device settings and retry.");
+            }
+
+            var result = await MediaPicker.Default.CapturePhotoAsync(new MediaPickerOptions
+            {
+                Title = "Take a Photo"
+            });
+
+            if (result is null)
+            {
+                return new DevicePhotoResult(false, DevicePhotoStatus.Cancelled, null, null);
+            }
+
+            var photo = await ReadFileResultAsync(result);
+            return photo is not null
+                ? new DevicePhotoResult(true, DevicePhotoStatus.Success, photo, null)
+                : new DevicePhotoResult(false, DevicePhotoStatus.Cancelled, null, null);
+        }
+        catch (PermissionException)
+        {
+            return new DevicePhotoResult(
+                false,
+                DevicePhotoStatus.PermissionDenied,
+                null,
+                "Camera permission was denied. Allow camera access in device settings to take a photo.");
+        }
+        catch (FeatureNotSupportedException)
+        {
+            return new DevicePhotoResult(
+                false,
+                DevicePhotoStatus.Unavailable,
+                null,
+                "Camera capture is not supported on this device.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new DevicePhotoResult(false, DevicePhotoStatus.ValidationFailed, null, ex.Message);
+        }
+        catch (Exception)
+        {
+            return new DevicePhotoResult(
+                false,
+                DevicePhotoStatus.Unavailable,
+                null,
+                "Unable to open the device camera right now. Please try again.");
+        }
     }
 
-    private const long MaxPhotoBytes = 5 * 1024 * 1024;
+    public async Task<DevicePhotoResult> PickGalleryPhotoAsync()
+    {
+        try
+        {
+            var results = await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions
+            {
+                Title = "Choose from Gallery"
+            });
+
+            var first = results?.FirstOrDefault();
+            if (first is null)
+            {
+                return new DevicePhotoResult(false, DevicePhotoStatus.Cancelled, null, null);
+            }
+
+            var photo = await ReadFileResultAsync(first);
+            return photo is not null
+                ? new DevicePhotoResult(true, DevicePhotoStatus.Success, photo, null)
+                : new DevicePhotoResult(false, DevicePhotoStatus.Cancelled, null, null);
+        }
+        catch (PermissionException)
+        {
+            return new DevicePhotoResult(
+                false,
+                DevicePhotoStatus.PermissionDenied,
+                null,
+                "Photo gallery permission was denied. Allow photo library access in device settings and retry.");
+        }
+        catch (FeatureNotSupportedException)
+        {
+            return new DevicePhotoResult(
+                false,
+                DevicePhotoStatus.Unavailable,
+                null,
+                "Photo gallery picker is not supported on this device.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return new DevicePhotoResult(false, DevicePhotoStatus.ValidationFailed, null, ex.Message);
+        }
+        catch (Exception)
+        {
+            return new DevicePhotoResult(
+                false,
+                DevicePhotoStatus.Unavailable,
+                null,
+                "Unable to open the photo gallery right now. Please try again.");
+        }
+    }
 
     private static async Task<SelectedPhotoFile?> ReadFileResultAsync(FileResult? fileResult)
     {
         if (fileResult is null)
         {
             return null;
+        }
+
+        var ext = Path.GetExtension(fileResult.FileName).ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(ext))
+        {
+            ext = ".jpg";
+        }
+        else if (!AllowedExtensions.Contains(ext))
+        {
+            throw new InvalidOperationException($"File '{fileResult.FileName}' has an unsupported format. Allowed: JPEG, PNG, WEBP.");
         }
 
         await using var stream = await fileResult.OpenReadAsync();
@@ -132,7 +310,11 @@ public class DeviceCapabilitiesService
             ms.Write(buffer, 0, bytesRead);
         }
 
-        var ext = Path.GetExtension(fileResult.FileName).ToLowerInvariant();
+        if (ms.Length == 0)
+        {
+            throw new InvalidOperationException($"Selected photograph '{fileResult.FileName}' is empty.");
+        }
+
         var contentType = ext switch
         {
             ".png" => "image/png",
@@ -140,9 +322,13 @@ public class DeviceCapabilitiesService
             _ => "image/jpeg"
         };
 
+        var fileName = Path.HasExtension(fileResult.FileName)
+            ? fileResult.FileName
+            : $"fixit-photo-{DateTime.UtcNow:yyyyMMddHHmmss}{ext}";
+
         return new SelectedPhotoFile
         {
-            FileName = fileResult.FileName,
+            FileName = fileName,
             ContentType = contentType,
             Bytes = ms.ToArray()
         };
@@ -200,12 +386,44 @@ public class MobileApiClient(HttpClient httpClient)
         return result.User;
     }
 
+    public async Task<List<MunicipalityDto>> GetMunicipalitiesAsync(
+        string? province = null,
+        string? type = null,
+        Guid? districtMunicipalityId = null)
+    {
+        var qs = new List<string>();
+        if (!string.IsNullOrWhiteSpace(province)) qs.Add($"province={Uri.EscapeDataString(province)}");
+        if (!string.IsNullOrWhiteSpace(type)) qs.Add($"type={Uri.EscapeDataString(type)}");
+        if (districtMunicipalityId.HasValue) qs.Add($"districtMunicipalityId={districtMunicipalityId.Value}");
+        var url = qs.Count > 0 ? $"municipalities?{string.Join("&", qs)}" : "municipalities";
+        var response = await httpClient.GetAsync(url);
+        return await UnwrapResponseAsync<List<MunicipalityDto>>(response);
+    }
+
+    public async Task<List<WardDto>> GetWardsAsync(Guid municipalityId)
+    {
+        var response = await httpClient.GetAsync($"municipalities/{municipalityId}/wards");
+        return await UnwrapResponseAsync<List<WardDto>>(response);
+    }
+
+    public async Task<List<MaintenanceTeamDto>> GetMyTeamsAsync()
+    {
+        var response = await SendAuthorizedAsync(HttpMethod.Get, "teams?includeInactive=false");
+        return await UnwrapResponseAsync<List<MaintenanceTeamDto>>(response);
+    }
+
     public async Task<UserProfileDto> RegisterAsync(
         string fullName,
         string email,
         string password,
         string? phoneNumber,
-        string? residentialArea)
+        string? residentialArea,
+        Guid? municipalityId = null,
+        Guid? wardId = null,
+        string? townOrSuburb = null,
+        bool municipalityNotListed = false,
+        string? suggestedMunicipalityName = null,
+        string? suggestedProvince = null)
     {
         var response = await httpClient.PostAsJsonAsync("auth/register", new
         {
@@ -213,7 +431,13 @@ public class MobileApiClient(HttpClient httpClient)
             email,
             password,
             phoneNumber,
-            residentialArea
+            residentialArea,
+            municipalityId,
+            wardId,
+            townOrSuburb,
+            municipalityNotListed,
+            suggestedMunicipalityName,
+            suggestedProvince
         });
 
         var result = await UnwrapResponseAsync<AuthResponseDto>(response);
@@ -319,6 +543,14 @@ public class MobileApiClient(HttpClient httpClient)
     {
         var response = await SendAuthorizedAsync(HttpMethod.Get, $"reports/{reportId}");
         return await UnwrapResponseAsync<ReportDetailDto>(response);
+    }
+
+    public async Task<ReverseGeocodeResultDto?> ReverseGeocodeAsync(decimal latitude, decimal longitude)
+    {
+        var latStr = latitude.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+        var lngStr = longitude.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+        var response = await SendAuthorizedAsync(HttpMethod.Get, $"location/reverse-geocode?lat={latStr}&lng={lngStr}");
+        return await UnwrapResponseAsync<ReverseGeocodeResultDto>(response);
     }
 
     public async Task<ReportDetailDto> SubmitReportAsync(
@@ -476,12 +708,32 @@ public class MobileApiClient(HttpClient httpClient)
         await UnwrapResponseAsync<object?>(response);
     }
 
-    public async Task<UserProfileDto> UpdateProfileAsync(string fullName, string? phoneNumber, string? residentialArea)
+    public async Task<UserProfileDto> UpdateProfileAsync(
+        string fullName,
+        string? phoneNumber,
+        string? residentialArea,
+        string? townOrSuburb = null,
+        Guid? municipalityId = null,
+        Guid? wardId = null,
+        bool municipalityNotListed = false,
+        string? suggestedMunicipalityName = null,
+        string? suggestedProvince = null)
     {
         var response = await SendAuthorizedAsync(
             HttpMethod.Put,
             "users/me",
-            JsonContent.Create(new { fullName, phoneNumber, residentialArea }));
+            JsonContent.Create(new
+            {
+                fullName,
+                phoneNumber,
+                residentialArea,
+                townOrSuburb,
+                municipalityId,
+                wardId,
+                municipalityNotListed,
+                suggestedMunicipalityName,
+                suggestedProvince
+            }));
 
         var updated = await UnwrapResponseAsync<UserProfileDto>(response);
         CurrentUser = updated;

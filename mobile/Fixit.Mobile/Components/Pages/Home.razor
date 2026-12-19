@@ -66,6 +66,13 @@ else if (Api.IsMaintenanceWorker)
             <span class="spinner-border spinner-border-sm me-2"></span>Loading tasks...
         </div>
     }
+    else if (!_hasActiveTeam)
+    {
+        <div class="card p-4 text-center small text-muted">
+            <i class="bi bi-people fs-2 d-block mb-2" style="color: #E88B32;"></i>
+            You have not been assigned to a maintenance team yet.
+        </div>
+    }
     else if (_activeTasks.Count == 0)
     {
         <div class="card p-4 text-center small text-muted">
@@ -239,6 +246,7 @@ else
 
 @code {
     private bool _loading = true;
+    private bool _hasActiveTeam = true;
     private int _totalCount;
     private int _inProgressCount;
     private int _resolvedCount;
@@ -275,6 +283,11 @@ else
             _activeTasks = page.Items.Where(r => r.Status is not "Resolved" and not "Rejected" and not "Withdrawn").ToList();
             _recentReports = page.Items.Take(4).ToList();
             _notifications = await Api.GetNotificationsAsync();
+            if (Api.IsMaintenanceWorker)
+            {
+                var teams = await Api.GetMyTeamsAsync();
+                _hasActiveTeam = teams.Count > 0;
+            }
         }
         catch
         {

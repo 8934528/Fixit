@@ -7,6 +7,7 @@ import type {
   ReportStatus,
 } from '../../types/models';
 import { reportsApi } from '../../services/api';
+import { requestDeviceGpsLocation, reverseGeocodeCoordinates } from '../../services/locationService';
 import { useToast } from '../../contexts/ToastContext';
 
 export const AssignReportModal: React.FC<{
@@ -350,8 +351,9 @@ export const CreateReportModal: React.FC<{
   const [categoryId, setCategoryId] = useState('');
   const [priority, setPriority] = useState<ReportPriority>('Medium');
   const [description, setDescription] = useState('');
-  const [latitude, setLatitude] = useState('-26.195246');
-  const [longitude, setLongitude] = useState('28.034088');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
+  const [capturingGps, setCapturingGps] = useState(false);
   const [addressDescription, setAddressDescription] = useState('');
   const [areaOrWard, setAreaOrWard] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
@@ -361,21 +363,32 @@ export const CreateReportModal: React.FC<{
 
   if (!isOpen) return null;
 
-  const handleCaptureGps = () => {
-    if (!navigator.geolocation) {
-      showToast('GPS Unavailable', 'Browser geolocation is not supported.', 'error');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(pos.coords.latitude.toFixed(6));
-        setLongitude(pos.coords.longitude.toFixed(6));
-        showToast('Location Captured', 'GPS coordinates updated.', 'success');
-      },
-      () => {
-        showToast('Permission Denied', 'Could not capture GPS location automatically. Enter coordinates manually.', 'info');
+  const handleCaptureGps = async () => {
+    setCapturingGps(true);
+    try {
+      const result = await requestDeviceGpsLocation();
+      if (!result.ok) {
+        showToast(result.title, result.message, result.status === 'permission_denied' ? 'error' : 'info');
+        return;
       }
-    );
+      setLatitude(result.latitude.toFixed(6));
+      setLongitude(result.longitude.toFixed(6));
+      showToast('Location Captured', 'GPS coordinates updated.', 'success');
+
+      try {
+        const geo = await reverseGeocodeCoordinates(result.latitude, result.longitude);
+        if (geo.resolved && geo.formattedAddress) {
+          setAddressDescription(geo.formattedAddress);
+        }
+        if (!areaOrWard.trim() && geo.suburb) {
+          setAreaOrWard(geo.suburb);
+        }
+      } catch {
+        // Keep GPS coordinates even if address lookup fails
+      }
+    } finally {
+      setCapturingGps(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -438,11 +451,13 @@ export const CreateReportModal: React.FC<{
                 value={selectedCategoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
               >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                {[...categories]
+                  .sort((a, b) => a.name.localeCompare(b.name))
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
               </select>
             </div>
             {canSelectPriority && (
@@ -501,9 +516,10 @@ export const CreateReportModal: React.FC<{
               <button
                 type="button"
                 className="btn btn-outline-charcoal w-100"
-                onClick={handleCaptureGps}
+                disabled={capturingGps}
+                onClick={() => void handleCaptureGps()}
               >
-                <i className="bi bi-crosshair me-1" /> Capture GPS
+                <i className="bi bi-crosshair me-1" /> {capturingGps ? 'Detecting...' : 'Use My GPS'}
               </button>
             </div>
           </div>

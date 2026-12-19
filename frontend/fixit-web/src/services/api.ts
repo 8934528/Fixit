@@ -7,18 +7,30 @@ import type {
   DashboardStatistics,
   MaintenanceTeam,
   MapReportMarker,
+  Municipality,
+  MunicipalitySuggestion,
+  MunicipalitySuggestionStatus,
+  MunicipalitySummary,
+  MunicipalityType,
   NotificationDeliveryStatus,
   NotificationItem,
   NotificationPreference,
+  OfficialDocumentCategory,
+  OfficialDocumentCategoryInfo,
+  OfficialDocumentRecord,
   PagedResult,
   PhotoType,
+  ReferenceDataImport,
   ReportComment,
   ReportDetail,
   ReportPhoto,
   ReportPriority,
   ReportStatus,
   ReportSummary,
+  ReverseGeocodeResult,
+  SouthAfricanProvince,
   UserProfile,
+  Ward,
 } from '../types/models';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:5080/api';
@@ -169,6 +181,13 @@ export const authApi = {
     password: string;
     phoneNumber?: string;
     residentialArea?: string;
+    municipalityId?: string;
+    wardId?: string;
+    townOrSuburb?: string;
+    municipalityNotListed?: boolean;
+    suggestedMunicipalityName?: string;
+    suggestedProvince?: SouthAfricanProvince;
+    suggestedMunicipalityType?: MunicipalityType;
   }) =>
     request<AuthResponse>('/auth/register', {
       method: 'POST',
@@ -253,6 +272,15 @@ export const reportsApi = {
   ) =>
     request<ReportDetail>(`/reports/${id}/assign`, {
       method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  assignMunicipality: (
+    id: string,
+    payload: { municipalityId: string; wardId?: string; notes?: string }
+  ) =>
+    request<ReportDetail>(`/reports/${id}/municipality`, {
+      method: 'PATCH',
       body: JSON.stringify(payload),
     }),
 
@@ -344,7 +372,18 @@ export const reportsApi = {
 export const usersApi = {
   getMe: () => request<UserProfile>('/users/me'),
 
-  updateMe: (payload: { fullName: string; phoneNumber?: string; residentialArea?: string }) =>
+  updateMe: (payload: {
+    fullName: string;
+    phoneNumber?: string;
+    residentialArea?: string;
+    townOrSuburb?: string;
+    municipalityId?: string;
+    wardId?: string;
+    municipalityNotListed?: boolean;
+    suggestedMunicipalityName?: string;
+    suggestedProvince?: SouthAfricanProvince;
+    suggestedMunicipalityType?: MunicipalityType;
+  }) =>
     request<UserProfile>('/users/me', {
       method: 'PUT',
       body: JSON.stringify(payload),
@@ -354,6 +393,7 @@ export const usersApi = {
     search?: string;
     role?: string;
     status?: AccountStatus | '';
+    municipalityId?: string;
     pageNumber?: number;
     pageSize?: number;
   }) => {
@@ -371,6 +411,7 @@ export const usersApi = {
     phoneNumber?: string;
     department?: string;
     role: string;
+    municipalityId?: string;
   }) =>
     request<UserProfile>('/users', {
       method: 'POST',
@@ -383,9 +424,12 @@ export const usersApi = {
       fullName: string;
       phoneNumber?: string;
       residentialArea?: string;
+      townOrSuburb?: string;
       department?: string;
       status: AccountStatus;
       role: string;
+      municipalityId?: string;
+      wardId?: string;
     }
   ) =>
     request<UserProfile>(`/users/${id}`, {
@@ -451,8 +495,13 @@ export const categoriesApi = {
 };
 
 export const teamsApi = {
-  getAll: (includeInactive = true) =>
-    request<MaintenanceTeam[]>(`/teams?includeInactive=${includeInactive}`),
+  getAll: (includeInactive = true, municipalityId?: string) => {
+    const qs = new URLSearchParams({ includeInactive: String(includeInactive) });
+    if (municipalityId) qs.append('municipalityId', municipalityId);
+    return request<MaintenanceTeam[]>(`/teams?${qs.toString()}`);
+  },
+
+  getById: (id: string) => request<MaintenanceTeam>(`/teams/${id}`),
 
   create: (payload: {
     name: string;
@@ -547,6 +596,196 @@ export const auditApi = {
       if (v !== undefined && v !== '') qs.append(k, String(v));
     });
     return request<PagedResult<AuditLogItem>>(`/audit-logs?${qs.toString()}`);
+  },
+};
+
+export const municipalitiesApi = {
+  getAll: (params: {
+    province?: SouthAfricanProvince | '';
+    type?: MunicipalityType | '';
+    districtMunicipalityId?: string;
+    search?: string;
+    includeInactive?: boolean;
+  } = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') qs.append(k, String(v));
+    });
+    return request<Municipality[]>(`/municipalities?${qs.toString()}`, {}, false);
+  },
+
+  getById: (id: string) => request<Municipality>(`/municipalities/${id}`, {}, false),
+
+  getSummary: (id: string) => request<MunicipalitySummary>(`/municipalities/${id}/summary`),
+
+  create: (payload: {
+    officialCode: string;
+    name: string;
+    province: SouthAfricanProvince;
+    type: MunicipalityType;
+    districtMunicipalityId?: string;
+    isActive: boolean;
+  }) =>
+    request<Municipality>('/municipalities', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  update: (
+    id: string,
+    payload: {
+      officialCode: string;
+      name: string;
+      province: SouthAfricanProvince;
+      type: MunicipalityType;
+      districtMunicipalityId?: string;
+      isActive: boolean;
+    }
+  ) =>
+    request<Municipality>(`/municipalities/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deactivate: (id: string, archive = false) =>
+    request<Municipality>(`/municipalities/${id}/deactivate?archive=${archive}`, {
+      method: 'PATCH',
+    }),
+
+  activate: (id: string) =>
+    request<Municipality>(`/municipalities/${id}/activate`, {
+      method: 'PATCH',
+    }),
+
+  getWards: (municipalityId: string, includeInactive = false) =>
+    request<Ward[]>(`/municipalities/${municipalityId}/wards?includeInactive=${includeInactive}`, {}, false),
+
+  createWard: (
+    municipalityId: string,
+    payload: { wardNumber: number; officialCode?: string; name: string; isActive: boolean }
+  ) =>
+    request<Ward>(`/municipalities/${municipalityId}/wards`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getSuggestions: (status?: MunicipalitySuggestionStatus | '', province?: SouthAfricanProvince | '') => {
+    const qs = new URLSearchParams();
+    if (status) qs.append('status', status);
+    if (province) qs.append('province', province);
+    return request<MunicipalitySuggestion[]>(`/municipalities/suggestions?${qs.toString()}`);
+  },
+
+  createSuggestion: (payload: {
+    suggestedName: string;
+    province: SouthAfricanProvince;
+    municipalityType?: MunicipalityType;
+  }) =>
+    request<MunicipalitySuggestion>('/municipalities/suggestions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  reviewSuggestion: (
+    suggestionId: string,
+    payload: {
+      decision: MunicipalitySuggestionStatus;
+      targetMunicipalityId?: string;
+      newMunicipalityCode?: string;
+      newMunicipalityName?: string;
+      newMunicipalityType?: MunicipalityType;
+      newDistrictMunicipalityId?: string;
+      reviewNotes?: string;
+      linkPendingReports?: boolean;
+    }
+  ) =>
+    request<MunicipalitySuggestion>(`/municipalities/suggestions/${suggestionId}/review`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getSeedMetadata: () => request<ReferenceDataImport[]>('/municipalities/seed-metadata'),
+};
+
+export const locationApi = {
+  reverseGeocode: (lat: number, lng: number, signal?: AbortSignal) => {
+    const qs = new URLSearchParams({
+      lat: lat.toFixed(6),
+      lng: lng.toFixed(6),
+    });
+    return request<ReverseGeocodeResult>(`/location/reverse-geocode?${qs.toString()}`, {
+      signal,
+    });
+  },
+};
+
+export const officialDocumentsApi = {
+  getCategories: () =>
+    request<OfficialDocumentCategoryInfo[]>('/official-documents/categories'),
+
+  getHistory: (params: {
+    category?: OfficialDocumentCategory | '';
+    municipalityId?: string;
+    pageNumber?: number;
+    pageSize?: number;
+  } = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== '') qs.append(k, String(v));
+    });
+    return request<PagedResult<OfficialDocumentRecord>>(`/official-documents/history?${qs.toString()}`);
+  },
+
+  generatePdf: async (
+    category: OfficialDocumentCategory,
+    municipalityId?: string
+  ): Promise<{ blob: Blob; fileName: string; documentNumber: string }> => {
+    const body = JSON.stringify({
+      category,
+      municipalityId: municipalityId || null,
+    });
+
+    const send = async (): Promise<Response> => {
+      const token = getStoredToken();
+      return fetchWithFallback('/official-documents/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body,
+      });
+    };
+
+    let res = await send();
+    if (res.status === 401) {
+      const refreshToken = getStoredRefreshToken();
+      if (refreshToken && (await tryRefreshSession(refreshToken))) {
+        res = await send();
+      } else {
+        clearAuthSession();
+        window.dispatchEvent(new CustomEvent('fixit:unauthorized'));
+      }
+    }
+
+    if (!res.ok) {
+      const json = (await res.json().catch(() => null)) as ApiResponse<unknown> | null;
+      const errMsg =
+        json?.errors?.join(' ') ||
+        json?.message ||
+        `Unable to generate official PDF document (HTTP ${res.status}).`;
+      throw new Error(errMsg);
+    }
+
+    const blob = await res.blob();
+    const docNum = res.headers.get('X-Document-Number') || '';
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = /filename\*?=(?:UTF-8''|")?([^";\n]+)/i.exec(disposition);
+    const fileName = match?.[1]
+      ? decodeURIComponent(match[1].replace(/"/g, '').trim())
+      : `${docNum || category}.pdf`;
+
+    return { blob, fileName, documentNumber: docNum };
   },
 };
 

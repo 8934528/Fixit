@@ -27,12 +27,16 @@
 
     @if (Api.IsAuthenticated)
     {
-        <nav class="mobile-bottom-nav @(Api.IsMaintenanceWorker ? "mobile-bottom-nav-4" : "mobile-bottom-nav-5")" aria-label="Mobile Navigation">
+        <nav class="mobile-bottom-nav mobile-bottom-nav-5" aria-label="Mobile Navigation">
             @if (Api.IsMaintenanceWorker)
             {
                 <NavLink class="mobile-tab-link" href="/" Match="NavLinkMatch.All">
                     <i class="bi bi-tools"></i>
                     <span class="mobile-tab-label">My Tasks</span>
+                </NavLink>
+                <NavLink class="mobile-tab-link" href="/worker/team">
+                    <i class="bi bi-people"></i>
+                    <span class="mobile-tab-label">My Team</span>
                 </NavLink>
                 <NavLink class="mobile-tab-link" href="/worker/completed">
                     <i class="bi bi-check2-circle"></i>

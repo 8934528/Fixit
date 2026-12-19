@@ -1,17 +1,38 @@
 import React, { useEffect, useState } from 'react';
 import { authApi, notificationsApi, usersApi } from '../../services/api';
-import type { NotificationPreference } from '../../types/models';
+import { PROVINCE_LABELS, type NotificationPreference } from '../../types/models';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import {
+  MunicipalitySelector,
+  type MunicipalitySelectionValue,
+} from '../../components/common/MunicipalitySelector';
 
 export const SettingsPage: React.FC = () => {
   const { user, refreshProfile, logout, hasRole } = useAuth();
   const { showToast } = useToast();
   const isAdmin = hasRole('Administrator');
+  const isResident =
+    hasRole('Resident') &&
+    !hasRole('Administrator') &&
+    !hasRole('MunicipalStaff') &&
+    !hasRole('MaintenanceWorker');
 
   const [fullName, setFullName] = useState(user?.fullName || '');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || '');
   const [residentialArea, setResidentialArea] = useState(user?.residentialArea || '');
+  const [changingMunicipality, setChangingMunicipality] = useState(false);
+  const [munSelection, setMunSelection] = useState<MunicipalitySelectionValue>({
+    province: user?.province || '',
+    districtMunicipalityId: '',
+    municipalityId: user?.municipalityId || '',
+    wardId: user?.wardId || '',
+    townOrSuburb: user?.townOrSuburb || '',
+    municipalityNotListed: false,
+    suggestedMunicipalityName: '',
+    suggestedProvince: user?.province || '',
+    suggestedMunicipalityType: '',
+  });
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -39,8 +60,28 @@ export const SettingsPage: React.FC = () => {
         fullName,
         phoneNumber: phoneNumber || undefined,
         residentialArea: residentialArea || undefined,
+        townOrSuburb: isResident ? munSelection.townOrSuburb.trim() || undefined : undefined,
+        municipalityId:
+          isResident && changingMunicipality && !munSelection.municipalityNotListed
+            ? munSelection.municipalityId || undefined
+            : undefined,
+        wardId:
+          isResident && changingMunicipality && !munSelection.municipalityNotListed
+            ? munSelection.wardId || undefined
+            : undefined,
+        municipalityNotListed:
+          isResident && changingMunicipality && munSelection.municipalityNotListed,
+        suggestedMunicipalityName:
+          isResident && changingMunicipality && munSelection.municipalityNotListed
+            ? munSelection.suggestedMunicipalityName.trim()
+            : undefined,
+        suggestedProvince:
+          isResident && changingMunicipality && munSelection.municipalityNotListed
+            ? munSelection.suggestedProvince || undefined
+            : undefined,
       });
       await refreshProfile();
+      setChangingMunicipality(false);
       showToast('Profile Saved', 'Personal information updated.', 'success');
     } catch (err) {
       showToast('Error', err instanceof Error ? err.message : 'Update failed', 'error');
@@ -122,7 +163,7 @@ export const SettingsPage: React.FC = () => {
                 />
               </div>
               <div className="mb-3">
-                <label className="form-label fw-medium">Residential Area / Ward</label>
+                <label className="form-label fw-medium">Residential Area / Locality</label>
                 <input
                   type="text"
                   className="form-control"
@@ -130,6 +171,67 @@ export const SettingsPage: React.FC = () => {
                   onChange={(e) => setResidentialArea(e.target.value)}
                 />
               </div>
+
+              {!isAdmin && (
+                <div className="border rounded p-3 mb-3 bg-light">
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <span className="small fw-bold">
+                      <i className="bi bi-building me-1" style={{ color: '#E88B32' }} />
+                      Assigned Municipality
+                    </span>
+                    {isResident && (
+                      <button
+                        type="button"
+                        className="btn btn-link btn-sm p-0 text-decoration-none"
+                        onClick={() => setChangingMunicipality((prev) => !prev)}
+                      >
+                        {changingMunicipality ? 'Cancel Change' : 'Change Municipality'}
+                      </button>
+                    )}
+                  </div>
+                  <div className="small">
+                    {user?.municipalityName ? (
+                      <>
+                        <strong>{user.municipalityName}</strong>{' '}
+                        {user.municipalityCode && (
+                          <span className="text-muted">({user.municipalityCode})</span>
+                        )}
+                        {user.province && (
+                          <span className="text-muted"> · {PROVINCE_LABELS[user.province]}</span>
+                        )}
+                        {user.wardName && <div className="text-muted">Ward: {user.wardName}</div>}
+                        {user.townOrSuburb && (
+                          <div className="text-muted">Town / Suburb: {user.townOrSuburb}</div>
+                        )}
+                      </>
+                    ) : user?.municipalityVerificationStatus === 'PendingVerification' ? (
+                      <span className="text-warning-emphasis fw-medium">
+                        Awaiting Administrator verification of your suggested municipality.
+                      </span>
+                    ) : (
+                      <span className="text-muted">Not assigned to a verified municipality yet.</span>
+                    )}
+                  </div>
+
+                  {isResident && changingMunicipality && (
+                    <div className="mt-3 pt-2 border-top">
+                      <MunicipalitySelector
+                        value={munSelection}
+                        onChange={setMunSelection}
+                        allowNotListed
+                        showWardAndTown
+                        required
+                      />
+                      <div className="form-text small mt-2">
+                        <i className="bi bi-shield-check me-1" />
+                        Changing your municipality preserves all previously submitted reports under
+                        their original municipality and records an audit entry.
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <button type="submit" className="btn btn-orange" disabled={savingProfile}>
                 {savingProfile ? 'Saving...' : 'Save'}
               </button>

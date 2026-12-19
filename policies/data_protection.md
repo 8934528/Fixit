@@ -1,125 +1,49 @@
 # Fixit Data Protection and Privacy Policy
 
-**Version:** 1.0  
-**Date:** November 2026  
+**Version:** 2.0  
 **Law:** Protection of Personal Information Act, 4 of 2013 (POPIA — South Africa)
 
-> **Note:** This policy explains how Fixit protects personal data. Each municipality must have its Information Officer and legal team review and approve this policy before launch.
+This policy explains how Fixit collects, stores, and protects personal data. Each municipality must have its Information Officer review this policy before public launch.
 
----
+## 1. POPIA Principles
 
-## 1. Privacy and POPIA Rules
+Fixit only processes personal information needed to log, verify, assign, repair, and audit municipal infrastructure issues. Personal data is never sold or used for marketing.
 
-Fixit helps residents report community issues and helps municipalities fix them. We only use personal data to deliver public services, fix infrastructure, and send status updates.
+- **Accountability & Lawfulness:** Each municipality is responsible for data inside its jurisdiction.
+- **Data Minimisation:** Only details needed for municipal service delivery are collected.
+- **Accuracy & Participation:** Users can view and update their profile details and municipality at any time.
+- **Security Safeguards:** Passwords are hashed, API traffic uses JWT Bearer tokens, and access is isolated per municipality and team.
 
-Fixit follows the eight POPIA rules:
+## 2. Data Collected
 
-1. **Accountability:** The municipality is responsible for keeping user data safe.
-2. **Lawful Processing:** We only collect data needed for municipal repair work.
-3. **Clear Purpose:** Data is used only to log, verify, assign, fix, and audit community reports.
-4. **No Extra Use:** Personal data is never sold or used for marketing.
-5. **Accurate Data:** Users can view and update their profile details at any time.
-6. **Openness:** Users are told what data is collected when they sign up and submit reports.
-7. **Security:** Passwords are hashed, API calls use JWT tokens, and photos are stored safely.
-8. **User Participation:** Users can view their data, edit their profile, withdraw new reports, or ask to close their account.
+- **Account Details:** Full name, email address, optional phone number, municipality, optional ward, and town/suburb.
+- **Authentication Data:** PBKDF2-SHA512 password hashes, account status, roles, and hashed refresh tokens.
+- **Report Details:** Category, title, description, street address, GPS coordinates, comments, and status history.
+- **Photographs:** Issue photos uploaded by residents and progress/resolution photos uploaded by workers or staff.
+- **Audit Logs:** Read-only action history without personal IP addresses.
 
----
+## 3. Storage and Photograph Rules
 
-## 2. Data We Collect
+- **PostgreSQL Storage:** All structured records and photograph binaries are stored in PostgreSQL via EF Core.
+- **No Public Upload Folders:** Photographs are not saved to public web folders or local upload directories.
+- **Image Sanitisation:** Only validated `JPEG`, `PNG`, and `WEBP` images up to 5 MB (max 5 per upload, 10 per report) are accepted. EXIF, IPTC, and XMP metadata are stripped before saving `BYTEA` image and thumbnail data in `ReportPhotoContents`.
+- **Authenticated Access:** Photographs are served only through `/api/reports/{id}/photos/{photoId}/file` after the backend verifies report access permissions.
+- Residents should avoid capturing faces, licence plates, or private property interiors.
 
-Fixit collects only the data needed to run the service:
+## 4. GPS and Location Data
 
-- **Contact Details:** Full name, email address, phone number (optional), and residential area.
-- **Login Data:** Password hashes, account status, user roles, and refresh tokens.
-- **Report Info:** Title, description, category, dates, and comments.
-- **Location Data:** GPS coordinates and street address for the reported issue.
-- **Photos:** Issue photos from residents and repair photos from workers.
-- **System Logs:** Status history, team assignments, and security audit logs.
+- GPS coordinates are captured only when a resident submits a report and grants permission.
+- Fixit never tracks users in the background.
+- Map markers show issue category, status, reference number, and coordinates—never resident contact details.
 
----
+## 5. Municipality Changes and Data Retention
 
-## 3. Why We Collect This Data
+- If a resident changes municipality in their profile, their historical reports stay linked to the original municipality to preserve accurate municipal service records.
+- Residents can withdraw reports while in `Submitted`, `UnderReview`, or `AwaitingInformation` status.
+- Closed reports are retained for municipal audit and infrastructure history. Accounts can be deactivated on request.
 
-| Data Type | Why We Need It |
-| :--- | :--- |
-| Name & Contact Info | To know who sent the report, stop spam, and send status updates. |
-| GPS Location | To help repair teams find the exact spot of the problem. |
-| Photos | To check how serious the problem is and prove the repair is done. |
-| Audit Logs | To track changes, stop abuse, and investigate security issues. |
+## 6. User Rights and Breaches
 
----
+Under POPIA, users may request access to their data, correct inaccurate details, withdraw eligible reports, request account deactivation, or lodge a complaint with the **Information Regulator of South Africa**.
 
-## 4. How Data Is Stored
-
-- **Database:** All records are stored in a secure PostgreSQL database using safe EF Core queries.
-- **Passwords:** Passwords are never saved as plain text. They are hashed with unique salts.
-- **Secrets:** Database passwords and JWT keys are kept in `.env` files and never committed to Git.
-
----
-
-## 5. GPS and Location Rules
-
-- The mobile app only reads GPS coordinates when a resident creates a report and allows location access.
-- The app never tracks a user in the background.
-- If a resident says no to GPS, they can type the street address instead.
-- Map views only show the report category, status, reference number, and pin location. They never show the resident's name or contact details.
-
----
-
-## 6. Photo and File Rules
-
-- Uploaded files are checked to make sure they are real `JPEG`, `PNG`, or `WEBP` images.
-- Each photo can be up to 5 MB, with up to 5 photos per upload.
-- Files are renamed with random GUIDs so names cannot clash or expose folders.
-- Photos are stored outside public web folders. Only logged-in users with permission can view them.
-- Residents should avoid taking photos of people's faces, car number plates, or private homes.
-
----
-
-## 7. Keeping and Deleting Data
-
-- **Active Accounts:** Kept while the user account is active or a report is still open.
-- **Closed Reports:** Kept for municipal repair history and stats. Personal links can be removed later.
-- **Withdrawn Reports:** Residents can withdraw reports that are still in `Submitted` or `UnderReview` status.
-- **Expired Tokens:** Old refresh tokens are cleaned up regularly.
-- **Closing an Account:** A resident can ask the Information Officer to deactivate and anonymise their profile. Past repair records stay for municipal history without the user's name.
-
----
-
-## 8. User Rights Under POPIA
-
-Every user has the right to:
-
-1. **Know:** Be told what data is collected and why.
-2. **Access:** See their profile details and submitted reports.
-3. **Correct:** Update wrong or old profile details.
-4. **Withdraw:** Withdraw new reports before a repair crew is sent out.
-5. **Delete:** Ask to deactivate or remove personal data that is no longer needed.
-6. **Complain:** Contact the South African Information Regulator if they feel their privacy was not respected.
-
----
-
-## 9. Who Can See What
-
-- **Residents:** Can only see and manage their own reports.
-- **Maintenance Workers:** Can only view and update tasks assigned to them or their team.
-- **Staff and Admins:** Can view all reports to manage municipal work. Only Administrators can manage user accounts.
-- **Safe Connections:** HTTPS, CORS rules, rate limits, and short JWT tokens protect data in transit.
-
----
-
-## 10. Third-Party Services
-
-If a municipality uses cloud hosting or map providers like OpenStreetMap:
-
-- Providers must follow POPIA security rules under written agreements.
-- Map requests only send map coordinates and zoom level, never user names or emails.
-
----
-
-## 11. Data Breaches
-
-If personal data is accessed by an unauthorised person:
-
-1. Follow the steps in [policies/access_incident.md](access_incident.md) right away.
-2. Notify the **Information Regulator of South Africa** and affected **users** as soon as possible so they can protect their accounts.
+If a data breach occurs, follow [Access Control and Security Incident Policy](access_incident.md) immediately.

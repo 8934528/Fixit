@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { reportsApi } from '../../services/api';
-import type { ReportSummary } from '../../types/models';
+import { reportsApi, teamsApi } from '../../services/api';
+import type { MaintenanceTeam, ReportSummary } from '../../types/models';
 import {
   ActionButton,
   EmptyState,
@@ -17,6 +17,7 @@ type TaskFilter = 'active' | 'assigned' | 'inprogress' | 'overdue';
 export const WorkerTasksPage: React.FC = () => {
   const { showToast } = useToast();
   const [allTasks, setAllTasks] = useState<ReportSummary[]>([]);
+  const [myTeam, setMyTeam] = useState<MaintenanceTeam | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<TaskFilter>('active');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -28,14 +29,19 @@ export const WorkerTasksPage: React.FC = () => {
   const [submittingComplete, setSubmittingComplete] = useState(false);
 
   const loadTasks = useCallback(() => {
-    reportsApi
-      .getReports({
+    Promise.all([
+      reportsApi.getReports({
         pageNumber: 1,
         pageSize: 100,
         sortBy: 'Priority',
         sortDescending: true,
+      }),
+      teamsApi.getAll(false).catch(() => []),
+    ])
+      .then(([res, teams]) => {
+        setAllTasks(res.items);
+        setMyTeam(teams[0] ?? null);
       })
-      .then((res) => setAllTasks(res.items))
       .catch((err) =>
         showToast('Error', err instanceof Error ? err.message : 'Failed to load tasks', 'error')
       )
@@ -176,6 +182,12 @@ export const WorkerTasksPage: React.FC = () => {
 
       {loading ? (
         <LoadingState message="Loading assigned tasks..." />
+      ) : !myTeam ? (
+        <EmptyState
+          icon="bi-people"
+          title="No Team Assignment"
+          description="You have not been assigned to a maintenance team yet."
+        />
       ) : visibleTasks.length === 0 ? (
         <EmptyState
           icon="bi-check2-circle"
